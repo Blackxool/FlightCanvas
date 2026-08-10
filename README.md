@@ -15,8 +15,8 @@
 ## 项目内容
 
 Flight Canvas
-  - <div align="right"><img src="assets/sillage-du-ciel.svg" height="20" /></div> 网格为底 拓扑画布
-  - <div align="right"><img src="assets/calque-du-ciel.svg" height="20" /></div> 地图底图、图片为底 自由画布
+  - <div><img src="assets/sillage-du-ciel.svg" height="20" /></div> 网格为底 拓扑画布
+  - <div><img src="assets/calque-du-ciel.svg" height="20" /></div> 地图底图、图片为底 自由画布
 
 ## 开始使用
 
