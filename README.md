@@ -15,8 +15,8 @@
 ## 项目内容
 
 Flight Canvas
-  - S 网格为底 拓扑画布
-  - C 地图底图、图片为底 自由画布
+  - <div align="right"><img src="assets/sillage-du-ciel.svg" height="20" /></div> 网格为底 拓扑画布
+  - <div align="right"><img src="assets/calque-du-ciel.svg" height="20" /></div> 地图底图、图片为底 自由画布
 
 ## 开始使用
 
@@ -66,4 +66,3 @@ MOV 导出受限于作者技术，动画过多会占用大量内存，需要 1-1
 ## 贡献
 
 欢迎提交问题、功能建议和非商业用途的改进。
- <div align="right"><img src="assets/sillage-du-ciel.svg" height="30" /></div>
