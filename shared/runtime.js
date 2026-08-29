@@ -3159,6 +3159,10 @@ function bindEvents() {
       event.stopPropagation();
       return;
     }
+    // Expanded stack children are card-selection targets. Do not let the
+    // freeform parent-drag gesture consume their click before the shared
+    // child-card handler can open the inspector.
+    if (event.target.closest('[data-stack-child-id]')) return;
     const card = event.target.closest('.widget');
     if (!card || !canvasEl.contains(card)) return;
     if (isCalqueAlignmentActive()) {
