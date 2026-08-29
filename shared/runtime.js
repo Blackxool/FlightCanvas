@@ -293,6 +293,12 @@ function renderedMapWidgets() {
   return widgets;
 }
 function completeStacks() { return state.widgets.filter((widget) => widget.type === 'stack' && stackChildren(widget).length === 2); }
+function selectRenderedMapWidget(widget) {
+  const parent = parentStackForChild(widget.id);
+  const targetId = parent && !selectedStackFor(parent) ? parent.id : widget.id;
+  if (isCalqueAlignmentActive()) toggleCalqueAlignmentSelection(parent?.id || widget.id);
+  else selectWidget(targetId);
+}
 function stackRandomOffset(stack) {
   let hash = 2166136261;
   for (const character of String(stack.id || 'stack')) {
@@ -1216,11 +1222,7 @@ function initializeRouteMaps() {
         redrawDensity();
         persistProject();
       });
-      map.on('click', () => {
-        const parent = parentStackForChild(widget.id);
-        const targetId = parent && !selectedStackFor(parent) ? parent.id : widget.id;
-        isCalqueAlignmentActive() ? toggleCalqueAlignmentSelection(parent?.id || widget.id) : selectWidget(targetId);
-      });
+      map.on('click', () => selectRenderedMapWidget(widget));
       leafletMaps.set(widget.id, map);
       setTimeout(() => { map.invalidateSize(); redrawDensity(); }, 0);
       return;
@@ -1271,11 +1273,7 @@ function initializeRouteMaps() {
       syncRouteHighlights();
       persistProject();
     });
-    map.on('click', () => {
-      const parent = parentStackForChild(widget.id);
-      const targetId = parent && !selectedStackFor(parent) ? parent.id : widget.id;
-      isCalqueAlignmentActive() ? toggleCalqueAlignmentSelection(parent?.id || widget.id) : selectWidget(targetId);
-    });
+    map.on('click', () => selectRenderedMapWidget(widget));
     leafletMaps.set(widget.id, map);
     setTimeout(() => { map.invalidateSize(); syncRouteHighlights(); }, 0);
   });

@@ -567,6 +567,7 @@ body.awaiting-flight-import #drop-zone {
 
 body[data-canvas-mode="freeform"] .design-canvas { display:block; }
 body[data-canvas-mode="freeform"] .design-canvas > .widget { position:absolute; box-sizing:border-box; }
+body[data-canvas-mode="freeform"] .design-canvas > .widget-stack.stack-expanded { z-index:60; }
 body[data-canvas-mode="freeform"] .workspace-action-dock { display:flex; width:60px; flex-direction:column; align-items:center; gap:10px; }
 body[data-canvas-mode="freeform"] .workspace-action-dock #fit-button { order:2; }
 body[data-canvas-mode="freeform"] .workspace-action-dock #open-card-picker { order:3; }
