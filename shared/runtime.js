@@ -897,8 +897,12 @@ function renderInspector() {
   const parentStack = parentStackForChild(widget.id);
   const sizeTarget = parentStack || widget;
   const appearance = widget.appearance || 'inherit';
-  const appearanceChoices = [['inherit', '随画布'], ['light', '明亮'], ['dark', '黑暗']];
-  const appearanceOptions = appearanceChoices.map(([value, label]) => `<button class="${appearance === value ? 'active-choice' : ''}" data-widget-appearance="${widget.id}" data-value="${value}" type="button">${label}</button>`).join('');
+  const inheritedAppearance = state.canvas.theme === 'light' || state.canvas.theme === 'dark'
+    ? state.canvas.theme
+    : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const selectedAppearance = appearance === 'inherit' ? inheritedAppearance : appearance;
+  const appearanceChoices = [['transparent', '透明'], ['light', '明亮'], ['dark', '黑暗']];
+  const appearanceOptions = appearanceChoices.map(([value, label]) => `<button class="${selectedAppearance === value ? 'active-choice' : ''}" data-widget-appearance="${widget.id}" data-value="${value}" type="button">${label}</button>`).join('');
   const customSize = `<div class="custom-size-row inspector-compact-size"><input data-card-width="${sizeTarget.id}" type="number" min="1" max="9" value="${sizeTarget.w}" aria-label="卡片宽度" title="宽度" /><span aria-hidden="true">×</span><input data-card-height="${sizeTarget.id}" type="number" min="1" max="9" value="${sizeTarget.h}" aria-label="卡片高度" title="高度" /></div>`;
   const customColor = widgetCustomColor(widget);
   const customColorSelected = widget.type === 'heatmap' ? Boolean(widget.settings?.highlightColor) : appearance === 'highlight';
@@ -1021,7 +1025,7 @@ function renderStackWidget(stack) {
       face = activeChild ? renderMotionLayer(activeChild, 'front') : `<div class="stack-empty-collapsed"><span aria-hidden="true">+</span></div>`;
     }
     const add = children.length < 2 ? `<button class="stack-collapsed-add" data-open-stack-picker="${stack.id}" data-stack-slot="${children.length}" type="button" aria-label="向叠放添加卡片">+</button>` : '';
-    content = `<div class="stack-shell">${face}${children.length ? '<span class="stack-motion-badge" aria-label="循环叠放" title="循环叠放">叠放</span>' : ''}${add}</div>`;
+    content = `<div class="stack-shell appearance-${activeChild?.appearance || 'inherit'}">${face}${children.length ? '<span class="stack-motion-badge" aria-label="循环叠放" title="循环叠放">叠放</span>' : ''}${add}</div>`;
   } else {
     const slots = [0, 1].map((index) => {
       const child = children[index];

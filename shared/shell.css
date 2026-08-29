@@ -97,6 +97,22 @@ body { min-width:960px; min-height:0; background:var(--app-bg); color:var(--app-
 .summary-widget { padding:15px 18px; }.summary-number { color:var(--accent); font-size:36px; font-weight:850; }.summary-label { color:var(--widget-muted); font-size:11px; }.summary-item + .summary-item { border-left-color:var(--widget-border); }.ranking-widget { padding:18px; gap:10px; }.rank-index { color:var(--widget-muted); }.rank-name { font-size:12px; }.rank-value { color:var(--widget-muted); }.rank-bar { background:color-mix(in srgb,var(--widget-text) 10%,transparent); }.extremes-widget { padding:18px; }.extreme-item:nth-child(odd),.extreme-item:nth-child(-n+2) { border-color:var(--widget-border); }.extreme-city { color:var(--widget-muted); }.longest-widget { padding:18px; }.longest-route { margin:8px 0 14px; font-size:20px; }.longest-meta { color:var(--widget-muted); }.featured-widget { padding:0; }
 .flight-card-collection { display:flex; gap:9px; height:100%; padding:13px; overflow:auto; }.flight-card-mini { position:relative; display:flex; flex:1 0 210px; flex-direction:column; min-width:210px; min-height:100%; padding:14px; overflow:hidden; color:var(--widget-text); border:1px solid var(--widget-border); border-radius:21px; background:rgba(255,255,255,.32); box-shadow:inset 0 1px rgba(255,255,255,.2); }.appearance-light .flight-card-mini { background:rgba(255,255,255,.56); }.appearance-dark .flight-card-mini { background:rgba(255,255,255,.06); }.flight-card-title { position:relative; z-index:1; color:var(--accent); font-size:10px; font-weight:850; letter-spacing:.7px; }.flight-card-aircraft { position:absolute; top:4px; right:10px; color:var(--accent); font-size:46px; font-weight:900; letter-spacing:-1px; line-height:1; opacity:.11; }.flight-card-head { position:relative; z-index:1; display:flex; justify-content:space-between; gap:8px; margin-top:10px; color:var(--widget-muted); font-size:9px; font-weight:750; }.flight-card-head span:last-child { max-width:52%; overflow:hidden; text-align:right; text-overflow:ellipsis; white-space:nowrap; }.flight-card-flow { position:relative; z-index:1; display:grid; grid-template-columns:1fr 1.15fr 1fr; align-items:center; margin:auto 0 9px; }.flight-card-flow > div { min-width:0; text-align:center; }.flight-card-flow b { display:block; font-size:18px; letter-spacing:.2px; }.flight-card-flow small,.flight-card-flow em { display:block; overflow:hidden; color:var(--widget-muted); font-size:9px; font-style:normal; text-overflow:ellipsis; white-space:nowrap; }.flight-card-flow em { margin-top:4px; color:var(--widget-text); font-size:11px; font-weight:800; }.flight-card-arrow { position:relative; height:12px; margin:0 7px; }.flight-card-arrow span { position:absolute; top:5px; left:0; right:0; height:3px; border-radius:4px; box-shadow:0 2px 4px rgba(0,0,0,.15); }.flight-card-arrow::after { content:""; position:absolute; top:2px; right:1px; width:6px; height:6px; border-top:1.5px solid var(--widget-text); border-right:1.5px solid var(--widget-text); transform:rotate(45deg); }.flight-card-footer { position:relative; z-index:1; display:flex; justify-content:space-between; padding-top:9px; color:var(--widget-muted); border-top:1px dashed var(--widget-border); font-size:9px; font-weight:700; }
 .design-canvas.theme-light .widget,.design-canvas.theme-dark .widget,.design-canvas.theme-system .widget { color:var(--widget-text); border-color:var(--widget-border); background:var(--widget-surface); }.design-canvas .widget.appearance-light { --widget-surface:rgba(255,255,255,.9); --widget-border:rgba(60,60,67,.12); --widget-text:#15171a; --widget-muted:#68727a; --map-ocean:#e7edf1; --map-land:#d0d8d2; --map-stroke:#b6c2bb; --map-line:#b7c2bd; --map-label:#68727a; color:var(--widget-text); border-color:var(--widget-border); background:var(--widget-surface); }.design-canvas .widget.appearance-dark { --widget-surface:rgba(28,28,30,.91); --widget-border:rgba(235,235,245,.13); --widget-text:#f5f5f7; --widget-muted:#a1a1a8; --map-ocean:#101617; --map-land:#24302b; --map-stroke:#41534a; --map-line:#43534d; --map-label:#c2d1cb; color:var(--widget-text); border-color:var(--widget-border); background:var(--widget-surface); }
+.design-canvas .widget.appearance-transparent,
+.stack-child-card.appearance-transparent,
+.stack-motion-card.appearance-transparent,
+.stack-shell.appearance-transparent {
+  --widget-surface:transparent;
+  --widget-border:transparent;
+  color:var(--widget-text);
+  border-color:transparent;
+  background:transparent;
+  box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.design-canvas .widget.appearance-transparent:hover,
+.stack-child-card.appearance-transparent:hover,
+.stack-shell.appearance-transparent { box-shadow:none; }
 
 /* Final glass surface and live map overrides. */
 .widget-buttons { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
@@ -262,6 +278,11 @@ body { min-width:960px; min-height:0; background:var(--app-bg); color:var(--app-
 .stack-child-card { position:relative; min-width:0; min-height:0; overflow:hidden; color:var(--widget-text); border:1px solid var(--widget-border); border-radius:25px; background:var(--widget-surface); box-shadow:inset 0 1px rgba(255,255,255,.32); cursor:pointer; }
 .stack-child-card:hover { border-color:rgba(var(--accent-rgb),.45); }
 .stack-child-card.selected-child { border-color:var(--accent); box-shadow:0 0 0 3px rgba(var(--accent-rgb),.23), inset 0 1px rgba(255,255,255,.35); }
+.design-canvas:not(.locked) .widget.appearance-transparent,
+.design-canvas:not(.locked) .widget.appearance-transparent.selected,
+.stack-child-card.appearance-transparent,
+.stack-child-card.appearance-transparent:hover,
+.stack-child-card.appearance-transparent.selected-child { border-color:transparent; background:transparent; }
 .stack-child-card.appearance-light,.stack-motion-card.appearance-light { --widget-surface:rgba(255,255,255,.94); --widget-text:#15171a; --widget-muted:#7b7d85; --widget-border:rgba(60,60,67,.14); color:var(--widget-text); background:var(--widget-surface); }
 .stack-child-card.appearance-dark,.stack-motion-card.appearance-dark { --widget-surface:rgba(28,28,30,.95); --widget-text:#f5f5f7; --widget-muted:#a1a1a8; --widget-border:rgba(235,235,245,.14); color:var(--widget-text); background:var(--widget-surface); }
 .stack-child-card.appearance-highlight::after,.stack-motion-card.appearance-highlight::after { display:none; }
@@ -271,6 +292,15 @@ body { min-width:960px; min-height:0; background:var(--app-bg); color:var(--app-
 .stack-empty-slot { display:grid; place-items:center; min-height:0; padding:0; color:var(--accent); border:1px dashed rgba(var(--accent-rgb),.55); border-radius:25px; background:rgba(var(--accent-rgb),.055); cursor:pointer; }
 .stack-empty-slot span { display:grid; place-items:center; width:42px; height:42px; border-radius:50%; background:rgba(var(--accent-rgb),.12); font-size:25px; }
 .stack-empty-slot small { display:block; margin-top:8px; color:var(--widget-muted); font-size:9px; font-weight:800; }
+.widget-stack .stack-shell.appearance-transparent,
+.widget-stack .stack-motion-card.appearance-transparent,
+.widget-stack .stack-child-card.appearance-transparent {
+  border-color:transparent;
+  background:transparent;
+  box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
 
 .inspector-common-grid { display:grid; grid-template-columns:94px minmax(0,1fr); grid-template-rows:auto 40px; column-gap:10px; row-gap:9px; align-items:end; padding-top:18px; }
 .inspector-common-grid .inspector-label,.stack-common-grid .inspector-label { margin:0 0 6px; }
@@ -415,6 +445,10 @@ body { min-width:960px; min-height:0; background:var(--app-bg); color:var(--app-
 .exact-export-capture #canvas-scale { transform:none !important; transition:none !important; }
 .exact-export-capture .design-canvas .widget:not(.widget-stack),
 .exact-export-capture .design-canvas .widget:not(.widget-stack):hover { box-shadow:inset 0 1px rgba(255,255,255,.4) !important; backdrop-filter:none; -webkit-backdrop-filter:none; transform:none !important; transition:none !important; }
+.exact-export-capture .design-canvas .widget.appearance-transparent,
+.exact-export-capture .design-canvas .widget.appearance-transparent:hover,
+.exact-export-capture .stack-motion-card.appearance-transparent,
+.exact-export-capture .stack-shell.appearance-transparent { border-color:transparent!important; background:transparent!important; box-shadow:none!important; }
 .exact-export-capture .design-canvas .widget.selected { border-color:var(--widget-border); outline:0; box-shadow:inset 0 1px rgba(255,255,255,.4); }
 .exact-export-capture .image-card-media { will-change:auto; }
 .exact-export-capture .design-canvas .widget.selected::after,
