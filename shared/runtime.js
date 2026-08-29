@@ -1187,8 +1187,13 @@ function initializeRouteMaps() {
       if (!routeMapRetry) routeMapRetry = setTimeout(() => { routeMapRetry = null; initializeRouteMaps(); }, 160);
       return;
     }
-    const tileUrl = isDark ? 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png' : 'https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png';
-    window.L.tileLayer(tileUrl, { subdomains: 'abcd', maxZoom: 19, crossOrigin: true }).addTo(map);
+    const basemap = window.MinimalBasemap?.create(map);
+    if (!basemap) {
+      map.remove();
+      if (!routeMapRetry) routeMapRetry = setTimeout(() => { routeMapRetry = null; initializeRouteMaps(); }, 160);
+      return;
+    }
+    basemap.setDark(isDark);
     const flights = visibleFlights();
     if (widget.type === 'heatmap') {
       const locationMode = widget.settings?.heatmapLocationMode === 'city' ? 'city' : 'airport';
@@ -2382,7 +2387,7 @@ async function waitForMotionSurfaceReady() {
     const maps = [...canvasEl.querySelectorAll('[data-route-map]')];
     const tiles = [...canvasEl.querySelectorAll('.leaflet-tile')];
     const loadedTiles = tiles.filter((image) => image.complete && image.naturalWidth);
-    const mapsReady = !maps.length || maps.every((map) => map.classList.contains('route-map-snapshot') || map.classList.contains('heatmap-card-snapshot') || map.querySelector('.leaflet-tile'));
+    const mapsReady = !maps.length || maps.every((map) => map.classList.contains('route-map-snapshot') || map.classList.contains('heatmap-card-snapshot') || map.querySelector('.leaflet-minimal-basemap-land-pane svg'));
     if (mapsReady && loadedTiles.length === tiles.length) break;
     await new Promise((resolve) => setTimeout(resolve, 80));
   }
