@@ -104,7 +104,7 @@ try {
   await loadScript('../assets/minimal_basemap.js');
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   await loadScript('../assets/html-to-image.js');
-  await import('./runtime.js?v=20260829-v2-local-basemap');
+  await import('./runtime.js?v=20260829-v2-freeform-card-geometry');
   await window.__flightCanvasInitialization;
 } finally {
   document.documentElement.classList.remove('flight-canvas-loading');

@@ -4,6 +4,7 @@ const PROJECT_NAME = APP_CONFIG.projectName || 'Sillage du Ciel';
 const APP_ID = APP_CONFIG.appId || (APP_CONFIG.canvasMode === 'freeform' ? 'calque' : 'sillage');
 const APP_FEATURES = APP_CONFIG.features || {};
 const UNIT = 160;
+const WIDGET_GUTTER = 18;
 const MIN_CANVAS_COLS = 4;
 const MIN_CANVAS_ROWS = 3;
 const FORBIDDEN_EMPTY_RUN = 10;
@@ -974,7 +975,7 @@ function renderWidget(widget) {
   if (widget.type === 'stack') return renderStackWidget(widget);
   const selected = widget.id === state.selectedWidgetId ? ' selected' : isCalqueAlignmentActive() && calqueSelectedIds.includes(widget.id) ? ' calque-align-selected' : '';
   const layoutStyle = isFreeformCanvas()
-    ? `position:absolute;left:${widget.x * UNIT}px;top:${widget.y * UNIT}px;width:${widget.w * UNIT}px;height:${widget.h * UNIT}px;`
+    ? `position:absolute;left:${widget.x * UNIT}px;top:${widget.y * UNIT}px;width:${widget.w * UNIT - WIDGET_GUTTER}px;height:${widget.h * UNIT - WIDGET_GUTTER}px;`
     : `grid-column:${widget.x + 1} / span ${widget.w};grid-row:${widget.y + 1} / span ${widget.h};`;
   const style = `${layoutStyle}${widgetAppearanceStyle(widget)}`;
   return `<article class="widget widget-${widget.type} appearance-${widget.appearance || 'inherit'}${selected}" data-widget-id="${widget.id}" data-card-layout="${cardLayout(widget)}" style="${style}" tabindex="0" aria-label="${escapeHtml(definition.name)}" aria-selected="${widget.id === state.selectedWidgetId}"><div class="widget-content" data-card-layout="${cardLayout(widget)}">${renderWidgetContent(widget)}</div></article>`;
@@ -986,7 +987,7 @@ function renderStackWidget(stack) {
   const activeIndex = Math.min(children.length - 1, Math.max(0, Number(stack.settings?.activeIndex || 0)));
   const activeChild = children[Math.max(0, activeIndex)];
   const style = isFreeformCanvas()
-    ? `position:absolute;left:${stack.x * UNIT}px;top:${stack.y * UNIT}px;width:${stack.w * UNIT}px;height:${stack.h * UNIT}px;`
+    ? `position:absolute;left:${stack.x * UNIT}px;top:${stack.y * UNIT}px;width:${stack.w * UNIT - WIDGET_GUTTER}px;height:${stack.h * UNIT * (expanded ? 2 : 1) - WIDGET_GUTTER}px;`
     : `grid-column:${stack.x + 1} / span ${stack.w};grid-row:${stack.y + 1} / span ${stack.h};`;
   const childIds = children.map((child) => child.id).join(' ');
   let content;
