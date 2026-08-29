@@ -28,7 +28,8 @@
 
 ```text
 v2/
-  index.html      入口跳转页
+  index.html      Sillage、Calque 与数据录入入口页
+  record.html     数据录入页（当前为项目占位页）
   screenshot2csv.html  截图转 CSV 工具
   sillage/       Sillage 入口页面
   calque/        Calque 入口页面
@@ -63,3 +64,5 @@ python -m http.server 8000
 
 - Sillage：`http://127.0.0.1:8000/v2/sillage/`
 - Calque：`http://127.0.0.1:8000/v2/calque/`
+- 首页：`http://127.0.0.1:8000/v2/`
+- 数据录入：`http://127.0.0.1:8000/v2/record.html`
