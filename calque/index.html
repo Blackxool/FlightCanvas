@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="../shared/shell.css?v=20260829-v2-card-parity" />
+    <link rel="icon" href="../assets/calque-du-ciel.svg" type="image/svg+xml" />
+    <title>Calque du Ciel</title>
+  </head>
+  <body>
+    <script>
+      window.FLIGHT_CANVAS_CONFIG = {
+        appId: 'calque',
+        projectName: 'Calque du Ciel',
+        canvasMode: 'freeform',
+        logoMode: 'svg',
+        logoAsset: 'calque-du-ciel.svg',
+        features: {
+          backgroundMedia: true,
+          alignment: true,
+          editableCanvasSize: true,
+          requireFlightImport: true
+        }
+      };
+    </script>
+    <script type="module" src="../shared/app-shell.js?v=20260829-v2-card-parity"></script>
+  </body>
+</html>
