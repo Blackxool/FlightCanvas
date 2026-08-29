@@ -969,9 +969,23 @@ function updateCanvasDimensions() {
 }
 
 function positionCardInspector() {
-  const inspector = $('#card-inspector'); const selected = canvasEl.querySelector('.widget.selected');
-  if (!selected || !inspector.classList.contains('show')) return;
-  const rect = selected.getBoundingClientRect(); const width = inspector.offsetWidth || 310; const left = rect.right + 14 + width <= window.innerWidth ? rect.right + 14 : Math.max(12, rect.left - width - 14);
+  const inspector = $('#card-inspector');
+  if (!inspector.classList.contains('show')) return;
+  const selectedChild = state.selectedWidgetId ? canvasEl.querySelector(`[data-stack-child-id="${CSS.escape(state.selectedWidgetId)}"]`) : null;
+  const selected = selectedChild || canvasEl.querySelector('.widget.selected');
+  if (!selected) return;
+  const rect = selected.getBoundingClientRect();
+  const workspaceRect = $('.workspace')?.getBoundingClientRect() || { left: 0, right: window.innerWidth };
+  const width = inspector.offsetWidth || 310;
+  const minimumLeft = workspaceRect.left + 12;
+  const maximumLeft = Math.max(minimumLeft, workspaceRect.right - width - 12);
+  const rightCandidate = rect.right + 14;
+  const leftCandidate = rect.left - width - 14;
+  const left = rightCandidate <= maximumLeft
+    ? rightCandidate
+    : leftCandidate >= minimumLeft
+      ? leftCandidate
+      : Math.max(minimumLeft, Math.min(maximumLeft, rect.left));
   inspector.style.left = `${left}px`;
   inspector.style.top = `${Math.max(14, Math.min(window.innerHeight - inspector.offsetHeight - 14, rect.top))}px`;
 }
