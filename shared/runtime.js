@@ -1116,11 +1116,11 @@ function installPartialRouteAirportLabels(map, records, flights) {
   const ranked = [...records].sort((left, right) => (counts.get(right.code) || 0) - (counts.get(left.code) || 0) || left.code.localeCompare(right.code));
   const update = () => {
     const zoom = map.getZoom();
-    const baseDistance = zoom <= 4 ? 120 : zoom <= 5 ? 100 : zoom <= 6 ? 80 : 50;
+    const baseDistance = zoom <= 4 ? 60 : zoom <= 5 ? 50 : zoom <= 6 ? 40 : 25;
     const occupied = [];
     ranked.forEach((record, index) => {
       const point = map.latLngToContainerPoint(record.point);
-      const minimumDistance = baseDistance + index * 3;
+      const minimumDistance = baseDistance + index * 1.5;
       const visible = occupied.every((other) => Math.hypot(point.x - other.x, point.y - other.y) >= minimumDistance);
       if (visible) {
         record.marker.openTooltip();
