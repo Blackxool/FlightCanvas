@@ -1103,32 +1103,34 @@ function heatmapAirportData(flights, locationMode = 'airport') {
   }));
 }
 
-function partialRouteAirportLabels(flights, airports) {
+function routeAirportCounts(flights) {
   const counts = new Map();
   flights.forEach((flight) => {
     [flight.originIata, flight.destinationIata].filter(Boolean).forEach((code) => counts.set(code, (counts.get(code) || 0) + 1));
   });
-  const regions = new Map();
-  airports.forEach((airport, code) => {
-    const latitude = Number(airport.point?.[0]);
-    const longitude = Number(airport.point?.[1]);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-    const regionKey = `${Math.floor((latitude + 90) / 3)}:${Math.floor((longitude + 180) / 4)}`;
-    if (!regions.has(regionKey)) regions.set(regionKey, []);
-    regions.get(regionKey).push({ code, count: counts.get(code) || 0 });
-  });
-  const visible = new Set();
-  regions.forEach((regionAirports) => {
-    if (regionAirports.length <= 3) {
-      regionAirports.forEach(({ code }) => visible.add(code));
-      return;
-    }
-    regionAirports
-      .sort((left, right) => right.count - left.count || left.code.localeCompare(right.code))
-      .slice(0, Math.max(2, Math.ceil(regionAirports.length / 2)))
-      .forEach(({ code }) => visible.add(code));
-  });
-  return visible;
+  return counts;
+}
+
+function installPartialRouteAirportLabels(map, records, flights) {
+  const counts = routeAirportCounts(flights);
+  const ranked = [...records].sort((left, right) => (counts.get(right.code) || 0) - (counts.get(left.code) || 0) || left.code.localeCompare(right.code));
+  const update = () => {
+    const zoom = map.getZoom();
+    const baseDistance = zoom <= 4 ? 120 : zoom <= 5 ? 100 : zoom <= 6 ? 80 : 50;
+    const occupied = [];
+    ranked.forEach((record, index) => {
+      const point = map.latLngToContainerPoint(record.point);
+      const minimumDistance = baseDistance + index * 3;
+      const visible = occupied.every((other) => Math.hypot(point.x - other.x, point.y - other.y) >= minimumDistance);
+      if (visible) {
+        record.marker.openTooltip();
+        occupied.push(point);
+      } else record.marker.closeTooltip();
+    });
+  };
+  map.on('zoomend', update);
+  requestAnimationFrame(update);
+  return update;
 }
 
 function installHeatmapDensityLayer(map, container, airports, color) {
@@ -1264,17 +1266,21 @@ function initializeRouteMaps() {
     });
     const airportVisibility = ['none', 'partial', 'all'].includes(widget.settings?.airportVisibility) ? widget.settings.airportVisibility : 'all';
     const airportLabelMode = widget.settings?.airportLabelMode || 'both';
-    const partialLabels = airportVisibility === 'partial' ? partialRouteAirportLabels(flights, airports) : null;
+    const partialLabelRecords = [];
     [...airports.entries()].forEach(([code, airport]) => {
       const marker = window.L.circleMarker(airport.point, { radius: 4.5, color: isDark ? '#f5f5f7' : '#202124', weight: 1.5, fillColor: isDark ? '#1c1c1e' : '#fff', fillOpacity: 1 });
-      const showLabel = airportVisibility === 'all' || (airportVisibility === 'partial' && partialLabels.has(code));
+      const showLabel = airportVisibility !== 'none';
       if (showLabel) marker.bindTooltip(escapeHtml(formatAirportLabel(code, airportLabelMode)), { permanent: true, direction: 'top', offset: [0, -5], className: 'airport-tooltip' });
       marker.addTo(map);
+      if (airportVisibility === 'partial') partialLabelRecords.push({ code, point: airport.point, marker });
     });
     const savedView = widget.settings?.mapView;
     if (savedView) map.setView(savedView.center, savedView.zoom);
     else if (points.length) map.fitBounds(window.L.latLngBounds(points), { padding: [22, 22], maxZoom: 5.4 });
     else map.setView([35.5, 103], 4.2);
+    const refreshPartialLabels = airportVisibility === 'partial' && widget.id !== 'calque-background-route'
+      ? installPartialRouteAirportLabels(map, partialLabelRecords, flights)
+      : null;
     const syncRouteHighlights = () => {
       try {
         container.querySelector('.route-highlight-overlay')?.remove();
@@ -1288,6 +1294,7 @@ function initializeRouteMaps() {
     map.on('moveend', () => {
       widget.settings ??= {};
       widget.settings.mapView = { center: [map.getCenter().lat, map.getCenter().lng], zoom: map.getZoom() };
+      refreshPartialLabels?.();
       syncRouteHighlights();
       persistProject();
     });
