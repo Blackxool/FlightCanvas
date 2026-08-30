@@ -1,17 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="16.25 36.69 116.80 65.73" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="-5 -5 110 110" role="img" aria-labelledby="title desc">
   <title id="title">SC</title>
-  <desc id="desc">Editable Allura vector wordmark with a white offset layer, soft shadow, and one externally configurable foreground color.</desc>
+  <desc id="desc">Sillage du Ciel and Calque du Ciel initials, offset and overlapped as one editable vector mark.</desc>
   <defs>
-    <filter id="wordmarkShadow" x="-10%" y="-25%" width="120%" height="160%">
-      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#111827" flood-opacity="0.32"/>
+    <filter id="softShadow" x="-25%" y="-25%" width="155%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="3.2"/>
+      <feOffset dx="0" dy="4"/>
     </filter>
+    <symbol id="sMark" viewBox="16.25 36.98 63.58 64.29">
+      <path d="M163 -34Q93 -34 53.0 -10.5Q13 13 13 56Q13 100 39.0 137.5Q65 175 106.5 202.5Q148 230 193.5 245.5Q239 261 278 261Q298 261 298 255Q298 246 277 246Q240 246 196.5 228.0Q153 210 119 178Q92 154 78.5 129.5Q65 105 65 84Q65 53 94.0 32.5Q123 12 181 12Q215 12 250.0 17.5Q285 23 313.5 30.0Q342 37 357 41Q394 53 431.5 70.0Q469 87 499.0 108.5Q529 130 543 152Q551 164 554.5 175.0Q558 186 558 196Q558 224 533.0 243.5Q508 263 469.0 279.0Q430 295 386.0 309.5Q342 324 303.0 340.0Q264 356 239.0 376.5Q214 397 214 426Q214 459 238.5 485.5Q263 512 301.5 532.5Q340 553 384.0 566.5Q428 580 468.0 587.0Q508 594 534 594Q644 594 644 539Q644 517 626 488Q618 473 603.0 459.5Q588 446 580 446Q574 446 574 453Q574 456 585.0 465.5Q596 475 607.0 489.0Q618 503 618 517Q618 538 594.5 549.0Q571 560 533 560Q515 560 481.0 554.5Q447 549 407.0 537.0Q367 525 330 505Q261 467 261 440Q261 420 300 402Q329 389 367.0 375.0Q405 361 444.0 345.0Q483 329 516.5 309.0Q550 289 570.5 264.5Q591 240 591 209Q591 167 545 123Q509 89 461.5 60.0Q414 31 361.5 10.0Q309 -11 258.0 -22.5Q207 -34 163 -34Z" transform="translate(18 94) scale(.096 -.096)"/>
+    </symbol>
+    <symbol id="cMark" viewBox="17.02 36.69 59.29 65.73">
+      <path d="M211 -46Q159 -46 115.5 -28.5Q72 -11 46.5 25.5Q21 62 21 119Q21 151 30 188Q44 247 76.5 306.0Q109 365 154.5 417.0Q200 469 254.0 509.5Q308 550 365.5 573.5Q423 597 480 597Q497 597 515 594Q555 587 574.5 564.5Q594 542 594 513Q594 479 572.0 445.0Q550 411 514.5 380.5Q479 350 437.5 326.0Q396 302 356.0 287.0Q316 272 285 270Q266 269 266 281Q266 287 272.5 293.5Q279 300 291 301Q369 308 436.5 348.5Q504 389 540 459Q548 474 552.5 489.5Q557 505 557 519Q557 541 544.5 556.5Q532 572 501 572Q467 572 421.0 551.5Q375 531 324.5 494.0Q274 457 225.5 406.5Q177 356 138.5 296.5Q100 237 79 171Q66 131 66 97Q66 36 108.0 7.5Q150 -21 217 -21Q275 -21 344.5 -1.0Q414 19 480.0 60.5Q546 102 591 166Q594 170 598 170Q602 170 605.5 166.0Q609 162 606 158Q554 86 486.5 41.0Q419 -4 347.0 -25.0Q275 -46 211 -46Z" transform="translate(18 94) scale(.096 -.096)"/>
+    </symbol>
+    <clipPath id="lowerCrossingRegion" clipPathUnits="userSpaceOnUse">
+      <ellipse cx="36" cy="55" rx="16" ry="14"/>
+    </clipPath>
+    <mask id="sOverpassMask" x="-5" y="-5" width="110" height="110" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">
+      <rect x="-5" y="-5" width="110" height="110" fill="#000000"/>
+      <g clip-path="url(#lowerCrossingRegion)" transform="translate(30 18)">
+        <use href="#cMark" xlink:href="#cMark" x="0" y="0" width="70" height="76" fill="#ffffff" stroke="#ffffff" stroke-width="12" stroke-linejoin="round"/>
+      </g>
+    </mask>
   </defs>
-  <g fill="#ffffff" transform="translate(-3 4)">
-    <path d="M163 -34Q93 -34 53.0 -10.5Q13 13 13 56Q13 100 39.0 137.5Q65 175 106.5 202.5Q148 230 193.5 245.5Q239 261 278 261Q298 261 298 255Q298 246 277 246Q240 246 196.5 228.0Q153 210 119 178Q92 154 78.5 129.5Q65 105 65 84Q65 53 94.0 32.5Q123 12 181 12Q215 12 250.0 17.5Q285 23 313.5 30.0Q342 37 357 41Q394 53 431.5 70.0Q469 87 499.0 108.5Q529 130 543 152Q551 164 554.5 175.0Q558 186 558 196Q558 224 533.0 243.5Q508 263 469.0 279.0Q430 295 386.0 309.5Q342 324 303.0 340.0Q264 356 239.0 376.5Q214 397 214 426Q214 459 238.5 485.5Q263 512 301.5 532.5Q340 553 384.0 566.5Q428 580 468.0 587.0Q508 594 534 594Q644 594 644 539Q644 517 626 488Q618 473 603.0 459.5Q588 446 580 446Q574 446 574 453Q574 456 585.0 465.5Q596 475 607.0 489.0Q618 503 618 517Q618 538 594.5 549.0Q571 560 533 560Q515 560 481.0 554.5Q447 549 407.0 537.0Q367 525 330 505Q261 467 261 440Q261 420 300 402Q329 389 367.0 375.0Q405 361 444.0 345.0Q483 329 516.5 309.0Q550 289 570.5 264.5Q591 240 591 209Q591 167 545 123Q509 89 461.5 60.0Q414 31 361.5 10.0Q309 -11 258.0 -22.5Q207 -34 163 -34Z" transform="translate(18.000 94) scale(0.096 -0.096)"/>
-    <path d="M211 -46Q159 -46 115.5 -28.5Q72 -11 46.5 25.5Q21 62 21 119Q21 151 30 188Q44 247 76.5 306.0Q109 365 154.5 417.0Q200 469 254.0 509.5Q308 550 365.5 573.5Q423 597 480 597Q497 597 515 594Q555 587 574.5 564.5Q594 542 594 513Q594 479 572.0 445.0Q550 411 514.5 380.5Q479 350 437.5 326.0Q396 302 356.0 287.0Q316 272 285 270Q266 269 266 281Q266 287 272.5 293.5Q279 300 291 301Q369 308 436.5 348.5Q504 389 540 459Q548 474 552.5 489.5Q557 505 557 519Q557 541 544.5 556.5Q532 572 501 572Q467 572 421.0 551.5Q375 531 324.5 494.0Q274 457 225.5 406.5Q177 356 138.5 296.5Q100 237 79 171Q66 131 66 97Q66 36 108.0 7.5Q150 -21 217 -21Q275 -21 344.5 -1.0Q414 19 480.0 60.5Q546 102 591 166Q594 170 598 170Q602 170 605.5 166.0Q609 162 606 158Q554 86 486.5 41.0Q419 -4 347.0 -25.0Q275 -46 211 -46Z" transform="translate(74.736 94) scale(0.096 -0.096)"/>
+  <g id="shadow-layer" inkscape:groupmode="layer" inkscape:label="Shadows · bottom composite">
+    <use id="s-shadow" href="#sMark" xlink:href="#sMark" x="0" y="0" width="72" height="73" fill="#111827" opacity=".34" filter="url(#softShadow)" transform="translate(-9 1)"/>
+    <use id="c-shadow" href="#cMark" xlink:href="#cMark" x="0" y="0" width="70" height="76" fill="#111827" opacity=".34" filter="url(#softShadow)" transform="translate(30 18)"/>
   </g>
-  <g fill="var(--wordmark-color, #1677c8)" filter="url(#wordmarkShadow)">
-    <path d="M163 -34Q93 -34 53.0 -10.5Q13 13 13 56Q13 100 39.0 137.5Q65 175 106.5 202.5Q148 230 193.5 245.5Q239 261 278 261Q298 261 298 255Q298 246 277 246Q240 246 196.5 228.0Q153 210 119 178Q92 154 78.5 129.5Q65 105 65 84Q65 53 94.0 32.5Q123 12 181 12Q215 12 250.0 17.5Q285 23 313.5 30.0Q342 37 357 41Q394 53 431.5 70.0Q469 87 499.0 108.5Q529 130 543 152Q551 164 554.5 175.0Q558 186 558 196Q558 224 533.0 243.5Q508 263 469.0 279.0Q430 295 386.0 309.5Q342 324 303.0 340.0Q264 356 239.0 376.5Q214 397 214 426Q214 459 238.5 485.5Q263 512 301.5 532.5Q340 553 384.0 566.5Q428 580 468.0 587.0Q508 594 534 594Q644 594 644 539Q644 517 626 488Q618 473 603.0 459.5Q588 446 580 446Q574 446 574 453Q574 456 585.0 465.5Q596 475 607.0 489.0Q618 503 618 517Q618 538 594.5 549.0Q571 560 533 560Q515 560 481.0 554.5Q447 549 407.0 537.0Q367 525 330 505Q261 467 261 440Q261 420 300 402Q329 389 367.0 375.0Q405 361 444.0 345.0Q483 329 516.5 309.0Q550 289 570.5 264.5Q591 240 591 209Q591 167 545 123Q509 89 461.5 60.0Q414 31 361.5 10.0Q309 -11 258.0 -22.5Q207 -34 163 -34Z" transform="translate(18.000 94) scale(0.096 -0.096)"/>
-    <path d="M211 -46Q159 -46 115.5 -28.5Q72 -11 46.5 25.5Q21 62 21 119Q21 151 30 188Q44 247 76.5 306.0Q109 365 154.5 417.0Q200 469 254.0 509.5Q308 550 365.5 573.5Q423 597 480 597Q497 597 515 594Q555 587 574.5 564.5Q594 542 594 513Q594 479 572.0 445.0Q550 411 514.5 380.5Q479 350 437.5 326.0Q396 302 356.0 287.0Q316 272 285 270Q266 269 266 281Q266 287 272.5 293.5Q279 300 291 301Q369 308 436.5 348.5Q504 389 540 459Q548 474 552.5 489.5Q557 505 557 519Q557 541 544.5 556.5Q532 572 501 572Q467 572 421.0 551.5Q375 531 324.5 494.0Q274 457 225.5 406.5Q177 356 138.5 296.5Q100 237 79 171Q66 131 66 97Q66 36 108.0 7.5Q150 -21 217 -21Q275 -21 344.5 -1.0Q414 19 480.0 60.5Q546 102 591 166Q594 170 598 170Q602 170 605.5 166.0Q609 162 606 158Q554 86 486.5 41.0Q419 -4 347.0 -25.0Q275 -46 211 -46Z" transform="translate(74.736 94) scale(0.096 -0.096)"/>
+  <g id="s-unit" inkscape:groupmode="layer" inkscape:label="S · white + color" transform="translate(-9 1)">
+    <use id="s-white" href="#sMark" xlink:href="#sMark" x="-3" y="4" width="72" height="73" fill="#ffffff"/>
+    <use id="s-color" href="#sMark" xlink:href="#sMark" x="0" y="0" width="72" height="73" fill="var(--s-color, #e9573f)"/>
+  </g>
+  <g id="c-unit" inkscape:groupmode="layer" inkscape:label="C · white + color" transform="translate(30 18)">
+    <use id="c-white" href="#cMark" xlink:href="#cMark" x="-3" y="4" width="70" height="76" fill="#ffffff"/>
+    <use id="c-color" href="#cMark" xlink:href="#cMark" x="0" y="0" width="70" height="76" fill="var(--c-color, #c052a3)"/>
+  </g>
+  <g id="s-overpass" inkscape:groupmode="layer" inkscape:label="S · lower crossing bound white + color" mask="url(#sOverpassMask)">
+    <g transform="translate(-9 1)">
+      <use href="#sMark" xlink:href="#sMark" x="-3" y="4" width="72" height="73" fill="#ffffff"/>
+      <use href="#sMark" xlink:href="#sMark" x="0" y="0" width="72" height="73" fill="var(--s-color, #e9573f)"/>
+    </g>
   </g>
 </svg>

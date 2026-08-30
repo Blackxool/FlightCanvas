@@ -345,6 +345,66 @@ async function restoreProject() {
   } catch { /* 首次访问或受限环境使用内置示例 */ }
 }
 
+async function consumeRecordTransfer() {
+  const transferKey = `record-transfer:${APP_ID}`;
+  try {
+    const db = await openProjectDb();
+    const payload = await new Promise((resolve, reject) => {
+      const request = db.transaction(PROJECT_STORE_NAME, 'readonly').objectStore(PROJECT_STORE_NAME).get(transferKey);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    if (payload) await new Promise((resolve, reject) => {
+      const transaction = db.transaction(PROJECT_STORE_NAME, 'readwrite');
+      transaction.objectStore(PROJECT_STORE_NAME).delete(transferKey);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+    if (!payload || !Array.isArray(payload.flights) || !payload.flights.length) return 0;
+    const tagsByName = new Map(state.tags.map((tag) => [tag.name, tag]));
+    const colors = ['#e9573f', '#1677c8', '#16856d', '#d18919', '#8d5fd3', '#db4f8a'];
+    const incoming = payload.flights.map((flight, index) => {
+      const tagNames = Array.isArray(flight.tagNames) ? flight.tagNames : String(flight.tags || '').split(/[|,，]/).map((name) => name.trim()).filter(Boolean);
+      const tagIds = tagNames.map((name) => {
+        if (!tagsByName.has(name)) {
+          const tag = { id: `record-tag-${Date.now()}-${tagsByName.size}`, name, color: colors[tagsByName.size % colors.length] };
+          state.tags.push(tag);
+          tagsByName.set(name, tag);
+        }
+        return tagsByName.get(name).id;
+      });
+      const originIata = String(flight.originIata || '').trim().toUpperCase();
+      const destinationIata = String(flight.destinationIata || '').trim().toUpperCase();
+      return {
+        ...flight,
+        id: `record-${Date.now()}-${index}`,
+        enabled: true,
+        originIata,
+        destinationIata,
+        date: normalizeFlightDate(flight.date),
+        distanceKm: Number(flight.distanceKm) || calculateDistance(originIata, destinationIata),
+        tagIds,
+        primaryTagId: tagIds[0] || undefined
+      };
+    }).filter((flight) => normalizeFlightDate(flight.date) && String(flight.flightNumber || '').trim() && /^[A-Z]{3}$/.test(flight.originIata) && /^[A-Z]{3}$/.test(flight.destinationIata));
+    const existing = state.isDemo ? [] : dedupeFlights(state.flights);
+    const known = new Set(existing.map(flightDedupKey));
+    const unique = incoming.filter((flight) => {
+      const key = flightDedupKey(flight);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    state.flights = [...existing, ...unique];
+    state.isDemo = !state.flights.length;
+    state.filters = defaultFilters();
+    return unique.length;
+  } catch {
+    return 0;
+  }
+}
+
 function applyProjectState(saved, options = {}) {
   if (!saved || !Array.isArray(saved.flights) || !Array.isArray(saved.widgets)) throw new Error('这不是有效的 Flight Canvas 项目文件。');
   state.isDemo = Boolean(saved.isDemo);
@@ -3488,6 +3548,7 @@ async function loadProjectLogos() {
 async function initializeApp() {
   await loadProjectLogos();
   await restoreProject();
+  const recordTransferCount = await consumeRecordTransfer();
   document.documentElement.dataset.calqueMediaMode = calqueMedia.mode;
   document.documentElement.dataset.calqueImageName = calqueMedia.imageName || '';
   window.__calqueMediaState = { mode: calqueMedia.mode, imageData: calqueMedia.imageData || '', imageName: calqueMedia.imageName || '' };
@@ -3497,6 +3558,7 @@ async function initializeApp() {
   saveHistory();
   bindEvents();
   renderAll();
+  if (recordTransferCount) showToast(`已从数据录入页追加 ${recordTransferCount} 条航班。`);
   loadAirportData();
   window.__flightCanvasReady = true;
 }

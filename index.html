@@ -1,17 +1,64 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="./assets/SC.svg" type="image/svg+xml" />
-    <title>Flight Canvas</title>
-  </head>
-  <body>
-    <main>
-      <h1>Flight Canvas</h1>
-      <p><button type="button" onclick="window.location.href='./sillage/'">Sillage du Ciel</button></p>
-      <p><button type="button" onclick="window.location.href='./calque/'">Calque du Ciel</button></p>
-      <p><button type="button" onclick="window.location.href='./record.html'">数据录入</button></p>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme:light)">
+  <meta name="theme-color" content="#08090a" media="(prefers-color-scheme:dark)">
+  <link rel="icon" href="./assets/SC.svg" type="image/svg+xml">
+  <title>Flight Canvas</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#f5f5f7;--text:#1d1d1f;--muted:#6e6e73;--glass:rgba(255,255,255,.44);--glass-border:rgba(255,255,255,.62);--huge:rgba(0,0,0,.085);--water:rgba(0,0,0,.08);--flow-veil:rgba(255,255,255,.38);--link:#7b4c78;--btn-size:clamp(220px,28vw,400px);--title-size:clamp(54px,calc(max(100vw,100vh)*.075),205px)}
+    @media(prefers-color-scheme:dark){:root{--bg:#08090a;--text:#f5f5f7;--muted:#a1a1a6;--glass:rgba(30,30,32,.34);--glass-border:rgba(255,255,255,.13);--huge:rgba(255,255,255,.09);--water:rgba(255,246,237,.1);--flow-veil:rgba(18,19,24,.38);--link:#d19acb}}
+    *{box-sizing:border-box}html{overflow:hidden;touch-action:none}body{position:relative;width:100vw;height:100vh;height:100dvh;margin:0;overflow:hidden;color:var(--text);background:var(--bg);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    .bg-flow{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none}.bg-flow::before{position:absolute;inset:-24px;content:"";background:linear-gradient(125deg,#e9573f,#d18919,#16856d,#1677c8,#8d5fd3,#db4f8a,#e9573f);background-size:260% 260%;filter:blur(10px) saturate(1.22);animation:data-import-gradient 27s ease-in-out infinite}.bg-flow::after{position:absolute;inset:0;content:"";background:var(--flow-veil)}
+    @keyframes data-import-gradient{0%,100%{background-position:0 45%}50%{background-position:100% 55%}}
+    .bg-text{position:absolute;z-index:1;top:50%;left:50%;width:max-content;color:var(--huge);font-family:"Bahnschrift Light","Bahnschrift","Arial",sans-serif;font-size:var(--title-size);font-weight:100;letter-spacing:1em;line-height:1.05;text-align:center;white-space:nowrap;mix-blend-mode:overlay;pointer-events:none;animation:bg-title-float 28s ease-in-out infinite alternate}
+    @keyframes bg-title-float{0%{transform:translate(-52%,-48%) rotate(-2deg)}100%{transform:translate(-48%,-52%) rotate(2deg)}}
+    .ui-layer{position:absolute;z-index:10;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4dvh 0 3dvh;pointer-events:none}.top-bar,.disclaimer-area{flex-shrink:0;pointer-events:auto}
+    .guide-btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 32px;color:var(--text);border:1px solid var(--glass-border);border-radius:30px;background:var(--glass);box-shadow:0 8px 20px rgba(0,0,0,.06);backdrop-filter:blur(25px);-webkit-backdrop-filter:blur(25px);font-size:14px;font-weight:750;text-decoration:none;transition:transform .3s ease,background .3s ease}.guide-btn:hover,.guide-btn:focus-visible{transform:scale(1.05);background:rgba(255,255,255,.48);outline:0}@media(prefers-color-scheme:dark){.guide-btn:hover,.guide-btn:focus-visible{background:rgba(80,80,82,.46)}}
+    .main-area{flex:1;width:100vw;display:flex;align-items:center;justify-content:center;pointer-events:none}.huge-btn{position:relative;display:flex;width:var(--btn-size);height:var(--btn-size);flex-direction:column;align-items:center;justify-content:center;color:var(--text);pointer-events:auto}.portal-link{position:absolute;z-index:5;inset:0;border-radius:50%}.portal-link:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:-12px}
+    .btn-content{position:relative;z-index:10;top:-3%;display:flex;width:100%;height:100%;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;transition:transform 1s cubic-bezier(.25,.8,.25,1)}.portal-wordmark{display:block;width:172%;max-height:68%;object-fit:contain;filter:drop-shadow(0 4px 15px rgba(0,0,0,.1))}.btn-title{display:block;color:#fff;font-size:calc(var(--btn-size)*.18);font-weight:820;letter-spacing:.08em;line-height:1;text-shadow:0 4px 15px rgba(0,0,0,.12)}.btn-subtitle{display:block;margin-top:calc(var(--btn-size)*.035);color:var(--muted);font-size:calc(var(--btn-size)*.052);font-weight:350;letter-spacing:calc(var(--btn-size)*.009);line-height:1.5;white-space:nowrap}
+    .ripple{position:absolute;z-index:1;top:-15%;left:-15%;width:130%;height:130%;border-radius:50%;background:var(--water);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);mask-image:radial-gradient(circle,#000 30%,transparent 65%);-webkit-mask-image:radial-gradient(circle,#000 30%,transparent 65%);pointer-events:none;transition:filter 1s cubic-bezier(.4,0,.2,1)}.r1{animation:drift-1 10s infinite alternate cubic-bezier(.4,0,.2,1)}.r2{top:-25%;left:-25%;width:150%;height:150%;animation:drift-2 14s infinite alternate cubic-bezier(.4,0,.2,1)}
+    @keyframes drift-1{0%{transform:translate(0) scale(.9);opacity:.4}35%{transform:translate(8%,-8%) scale(1.05);opacity:.9}70%{transform:translate(-8%,5%) scale(.95);opacity:.45}100%{transform:translate(5%,12%) scale(1.1);opacity:.95}}@keyframes drift-2{0%{transform:translate(-6%,-4%) scale(1.1);opacity:.8}45%{transform:translate(10%,15%) scale(.85);opacity:.25}80%{transform:translate(5%,-12%);opacity:.7}100%{transform:translate(-12%,6%) scale(.95);opacity:.4}}
+    .huge-btn:hover .btn-content,.huge-btn:focus-within .btn-content{transform:scale(1.08)}.huge-btn:hover .r1{filter:brightness(.9)}.huge-btn:hover .r2{filter:brightness(.95)}@media(prefers-color-scheme:dark){.huge-btn:hover .r1{filter:brightness(1.1)}.huge-btn:hover .r2{filter:brightness(1.05)}}
+    .disclaimer-area{z-index:1000;display:flex;width:100%;justify-content:center;margin-bottom:max(10px,env(safe-area-inset-bottom))}.attribution-wrapper{position:relative;display:inline-flex}.attribution-pill{display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 20px;color:var(--muted);border:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;font-size:12px;line-height:1;text-shadow:0 1px 3px rgba(255,255,255,.96),0 0 10px rgba(255,255,255,.78),0 2px 14px rgba(0,0,0,.34)}.attribution-pill a,.disclaimer-popup a{color:var(--link);font-weight:750;text-decoration:none}.attribution-pill a:hover,.disclaimer-popup a:hover{text-decoration:underline}.github-link{display:inline-flex;align-items:center}.github-logo{width:15px;height:15px;filter:drop-shadow(0 0 6px rgba(255,255,255,.9)) drop-shadow(0 2px 5px rgba(0,0,0,.34));transition:filter .3s ease}@media(prefers-color-scheme:dark){.attribution-pill{text-shadow:0 1px 4px rgba(0,0,0,.96),0 0 11px rgba(0,0,0,.76),0 0 16px rgba(255,255,255,.2)}.github-logo{filter:invert(1) drop-shadow(0 1px 4px rgba(0,0,0,.95)) drop-shadow(0 0 8px rgba(255,255,255,.24))}}.disclaimer-trigger{color:var(--text);font-weight:800;cursor:help}
+    .disclaimer-popup{position:absolute;z-index:1010;right:0;bottom:calc(100% + 10px);left:0;width:auto;padding:14px 18px;color:var(--text);border:1px solid var(--glass-border);border-radius:18px;background:var(--glass);box-shadow:0 12px 32px rgba(0,0,0,.15);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);font-size:10px;font-weight:400;line-height:1.6;text-align:center;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .3s ease,transform .3s ease}.attribution-wrapper:hover .disclaimer-popup,.attribution-wrapper:focus-within .disclaimer-popup{opacity:1;transform:translateY(0);pointer-events:auto}
+    .main-area{--triangle:min(25vw,31dvh,290px);display:grid;grid-template-columns:repeat(2,var(--triangle));grid-template-rows:var(--triangle) calc(var(--triangle)*.58);align-content:center;justify-content:center;column-gap:calc(var(--triangle)*1.2);row-gap:0}.main-area .huge-btn{--btn-size:var(--triangle);width:var(--triangle);height:var(--triangle)}.main-area .huge-btn:nth-child(1){grid-column:1;grid-row:1;transform:translateY(-2%)}.main-area .huge-btn:nth-child(2){grid-column:2;grid-row:1;transform:translateY(-2%)}.main-area .huge-btn:nth-child(3){--btn-size:calc(var(--triangle)*.52);grid-column:1/span 2;grid-row:2;width:var(--btn-size);height:var(--btn-size);justify-self:center;transform:translateY(-16%)}.main-area .huge-btn:nth-child(3) .btn-title{font-size:calc(var(--btn-size)*.15);letter-spacing:.04em;white-space:nowrap}.bg-text{white-space:normal}
+    @media(prefers-reduced-motion:reduce){.bg-flow::before,.bg-text,.ripple{animation:none}}
+  </style>
+</head>
+<body>
+  <div class="bg-text" aria-hidden="true">FLIGHT CANVAS</div>
+  <div class="bg-flow" aria-hidden="true"></div>
+  <div class="ui-layer">
+    <header class="top-bar"><a class="guide-btn" href="https://github.com/Blackxool/FlightCanvas#readme" target="_blank" rel="noreferrer">使用指南</a></header>
+    <main class="main-area" aria-label="Flight Canvas 应用入口">
+      <section class="huge-btn">
+        <div class="ripple r1" aria-hidden="true"></div><div class="ripple r2" aria-hidden="true"></div>
+        <a class="portal-link" href="./sillage/" aria-label="进入 Sillage du Ciel 网格画布"></a>
+        <div class="btn-content"><img class="portal-wordmark" src="./assets/sillage-du-ciel.svg" alt="Sillage du Ciel"><span class="btn-subtitle">稳定的网格画布</span></div>
+      </section>
+      <section class="huge-btn">
+        <div class="ripple r1" aria-hidden="true"></div><div class="ripple r2" aria-hidden="true"></div>
+        <a class="portal-link" href="./calque/" aria-label="进入 Calque du Ciel 自由画布"></a>
+        <div class="btn-content"><img class="portal-wordmark" src="./assets/calque-du-ciel.svg" alt="Calque du Ciel"><span class="btn-subtitle">扩展的自由画布</span></div>
+      </section>
+      <section class="huge-btn">
+        <div class="ripple r1" aria-hidden="true"></div><div class="ripple r2" aria-hidden="true"></div>
+        <a class="portal-link" href="./record.html" aria-label="进入数据录入"></a>
+        <div class="btn-content"><span class="btn-title">数据录入</span></div>
+      </section>
     </main>
-  </body>
+    <footer class="disclaimer-area">
+      <div class="attribution-wrapper">
+        <div class="attribution-pill">
+          <a class="github-link" href="https://github.com/Blackxool/FlightCanvas" target="_blank" rel="noreferrer" title="在 GitHub 查看 Flight Canvas"><img class="github-logo" src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/github/github-original.svg" alt="GitHub"></a>
+          <span aria-hidden="true">|</span><span class="disclaimer-trigger" tabindex="0">免责声明</span>
+        </div>
+        <div class="disclaimer-popup" role="tooltip">机场、机型与底图信息整理自公开数据，航班记录与可视化结果仅供参考。<br>数据编辑、保存与常规导出均在本地浏览器中完成，请自行备份重要项目。<br>非商业使用、传播或修改请注明来源；商业使用请先取得作者书面许可。<br>详见 <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/" target="_blank" rel="noreferrer">PolyForm Noncommercial License 1.0.0</a>。</div>
+      </div>
+    </footer>
+  </div>
+</body>
 </html>

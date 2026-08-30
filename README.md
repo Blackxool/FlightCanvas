@@ -29,7 +29,7 @@
 ```text
 v2/
   index.html      Sillage、Calque 与数据录入入口页
-  record.html     数据录入页（当前为项目占位页）
+  record.html     航班卡片式数据录入页，支持草稿缓存、模板与一键导入画布
   screenshot2csv.html  截图转 CSV 工具
   sillage/       Sillage 入口页面
   calque/        Calque 入口页面

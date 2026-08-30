@@ -1,16 +1,73 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="./assets/SC.svg" type="image/svg+xml" />
-    <title>Flight Canvas 数据录入</title>
-  </head>
-  <body>
-    <main>
-      <h1>数据录入</h1>
-      <p>数据录入页面正在建设中。</p>
-      <p><button type="button" onclick="window.location.href='./'">返回首页</button></p>
-    </main>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme:light)">
+  <meta name="theme-color" content="#08090a" media="(prefers-color-scheme:dark)">
+  <link rel="icon" href="./assets/SC.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./shared/shell.css?v=20260830-original-card">
+  <link rel="stylesheet" href="./record.css?v=20260830-record-restore-2">
+  <title>Flight Canvas · 数据录入</title>
+</head>
+<body>
+  <header class="record-toolbar">
+    <div class="toolbar-left">
+      <a class="toolbar-action template-download" href="./assets/flighttable_.xlsx" download="flighttable.xlsx"><span aria-hidden="true">↓</span><strong>下载模板</strong></a>
+      <label class="toolbar-action toolbar-file" id="file-drop" for="existing-file"><input id="existing-file" type="file" accept=".csv,.xlsx,.json,.flightcanvas" hidden><span aria-hidden="true">＋</span><strong>加载文件</strong></label>
+      <button class="toolbar-action toolbar-clear" id="clear-all" type="button"><span aria-hidden="true">×</span><strong>清空数据</strong></button>
+    </div>
+    <div class="toolbar-title-wrap"><div class="toolbar-title" aria-label="Flight Canvas">FLIGHT CANVAS</div></div>
+    <div class="toolbar-right">
+      <button class="transfer-button transfer-sillage" type="button" data-transfer="sillage"><img src="./assets/sillage-du-ciel.svg" alt="Sillage du Ciel"></button>
+      <button class="transfer-button transfer-calque" type="button" data-transfer="calque"><img src="./assets/calque-du-ciel.svg" alt="Calque du Ciel"></button>
+    </div>
+  </header>
+  <button class="filter-bookmark" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-drawer"><span>筛选</span><i aria-hidden="true"></i></button>
+
+  <section class="filter-drawer" id="filter-drawer" aria-hidden="true">
+    <div class="filter-grid">
+      <label><span>日期从</span><input id="filter-date-from" type="text" inputmode="numeric" placeholder="2025.01.01"></label>
+      <label><span>至</span><input id="filter-date-to" type="text" inputmode="numeric" placeholder="2026.12.31"></label>
+      <label><span>航司代码</span><input id="filter-airline" type="text" maxlength="3" placeholder="HU"></label>
+      <label><span>起飞时间从</span><input id="filter-time-from" type="text" inputmode="numeric" placeholder="06:00"></label>
+      <label><span>至</span><input id="filter-time-to" type="text" inputmode="numeric" placeholder="23:59"></label>
+      <label><span>机型</span><input id="filter-aircraft" type="text" placeholder="A333"></label>
+    </div>
+    <div class="filter-actions"><span id="filter-result-count">0 条符合</span><button id="reset-filters" type="button">重置</button><button id="export-filtered" type="button">导出筛选结果</button></div>
+  </section>
+
+  <main class="record-workspace">
+    <span id="save-state" hidden>已自动保存</span><strong id="record-count" hidden>0</strong>
+    <section class="floating-entry" id="floating-entry" data-position="top-left">
+      <form class="flight-editor-card" id="flight-form" novalidate>
+        <div class="editor-card-top">
+          <label class="card-input date-input"><span>日期 *</span><input id="flight-date" name="date" type="text" inputmode="numeric" placeholder="2026.08.01" autocomplete="off" required></label>
+          <label class="card-input number-input"><span>航班号 *</span><input id="flight-number" name="flightNumber" type="text" maxlength="12" placeholder="HU7603" autocomplete="off" required></label>
+          <button class="editor-close" id="cancel-edit" type="button" aria-label="取消编辑" title="取消编辑" hidden>×</button>
+        </div>
+        <div class="flight-card-flow editor-flight-flow">
+          <label class="airport-editor"><span>出发机场 *</span><input id="origin-iata" name="originIata" type="text" maxlength="20" placeholder="PEK / 北京" autocomplete="off" required><small id="origin-name">三字码或中文机场名</small><input class="time-editor" name="departureTime" type="text" inputmode="numeric" maxlength="5" placeholder="23:59" aria-label="起飞时间"><div class="airport-suggestions" id="origin-suggestions"></div></label>
+          <div class="flight-card-arrow editor-arrow" aria-hidden="true"><small>航线</small><span></span></div>
+          <label class="airport-editor airport-editor-right"><span>到达机场 *</span><input id="destination-iata" name="destinationIata" type="text" maxlength="20" placeholder="SHA / 上海" autocomplete="off" required><small id="destination-name">三字码或中文机场名</small><input class="time-editor" name="arrivalTime" type="text" inputmode="numeric" maxlength="5" placeholder="08.25" aria-label="到达时间"><div class="airport-suggestions" id="destination-suggestions"></div></label>
+        </div>
+        <div class="flight-card-footer editor-footer">
+          <label><span>机型</span><input name="aircraftType" type="text" maxlength="24" placeholder="A333"></label>
+          <label><span>注册号</span><input name="registration" type="text" maxlength="24" placeholder="B-1097"></label>
+          <label><span>里程 km</span><input name="distanceKm" type="number" min="0" max="30000" step="1" placeholder="1178"></label>
+          <label><span>标签</span><input name="tags" type="text" maxlength="100" placeholder="旅行, HNA666A"></label>
+          <label class="remark-editor"><span>备注</span><input name="remark" type="text" maxlength="160" placeholder="座位、同行人或值得记住的事"></label>
+        </div>
+        <div class="editor-bottom"><div class="form-message" id="form-message" role="alert"></div><button class="save-flight-button" type="submit" aria-label="加入记录" title="加入记录"><b>＋</b><span id="save-button-label">加入记录</span></button></div>
+      </form>
+    </section>
+
+    <section class="records-panel">
+      <div class="record-list" id="record-list"></div>
+      <div class="empty-state" id="empty-state"><strong>还没有航班</strong><span>从上方录入第一段旅程，或加载已有数据继续。</span></div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="./record.js?v=20260830-record-29"></script>
+</body>
 </html>
