@@ -481,11 +481,11 @@ function mountEditorPlaceholder(forceVisualSync = false) {
   row.prepend(placeholder);
   requestAnimationFrame(() => {
     const panel = $('#floating-entry');
-    panel.style.setProperty('--entry-grid-width', '640px');
+    panel.style.setProperty('--entry-grid-width', '682px');
     panel.style.setProperty('--entry-grid-height', '320px');
     if (!state.editorVisualReady || forceVisualSync) {
       const box = placeholder.getBoundingClientRect();
-      panel.style.left = `${box.left}px`;
+      panel.style.left = `${Math.round((innerWidth - panel.offsetWidth) / 2)}px`;
       panel.style.top = `${box.top + 11}px`;
       state.editorVisualReady = true;
     }
