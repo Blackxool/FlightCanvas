@@ -488,8 +488,11 @@ function mountEditorPlaceholder(forceVisualSync = false) {
     panel.style.setProperty('--entry-grid-height', '320px');
     if (!state.editorVisualReady || forceVisualSync) {
       const box = placeholder.getBoundingClientRect();
-      panel.style.left = `${box.left}px`;
-      panel.style.top = `${box.top + 11}px`;
+      // Native flight cards sit 9px inside their 320px grid slots. Align the
+      // editor's visible surface to that same inset while the hole keeps its
+      // full two-slot footprint.
+      panel.style.left = `${box.left + 9}px`;
+      panel.style.top = `${box.top + 9}px`;
       state.editorVisualReady = true;
     }
   });
@@ -526,7 +529,7 @@ function syncEditorHoleToViewport() {
   if (!groups.length || panel.classList.contains('dragging')) return;
   const panelBox = panel.getBoundingClientRect();
   const centerY = panelBox.top + panelBox.height / 2;
-  const visualHoleTop = panelBox.top - 11;
+  const visualHoleTop = panelBox.top - 9;
   let group = groups.find((item) => { const box=item.querySelector('.year-card-row').getBoundingClientRect(); return centerY >= box.top && centerY <= box.bottom; });
   if (!group) group = groups.sort((left,right) => {
     const a=left.querySelector('.year-card-row').getBoundingClientRect(),b=right.querySelector('.year-card-row').getBoundingClientRect();
