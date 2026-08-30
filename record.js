@@ -262,7 +262,10 @@ function renderRecords() {
   const years = new Map();
   visible.forEach((flight) => { const year = flight.date?.slice(0,4) || '日期未知'; if (!years.has(year)) years.set(year, []); years.get(year).push(flight); });
   const yearEntries = [...years];
-  $('#record-list').innerHTML = yearEntries.map(([year, flights], index) => `<section class="year-group" data-year="${escapeHtml(year)}"><div class="year-card-row"><div class="year-marker" aria-label="${escapeHtml(year)} 年，共 ${flights.length} 条航班"><strong>${escapeHtml(year)}</strong><span aria-hidden="true">⇲</span><small>${flights.length} FLIGHTS</small></div>${flights.map(recordCardMarkup).join('')}${index === yearEntries.length - 1 ? '<div class="grid-tail-spacer" aria-hidden="true"></div>' : ''}</div></section>`).join('');
+  $('#record-list').innerHTML = yearEntries.map(([year, flights], index) => {
+    const previousYear = /^\d{4}$/.test(year) ? String(Number(year) - 1) : '';
+    return `<section class="year-group" data-year="${escapeHtml(year)}"><div class="year-card-row"><div class="year-marker" aria-label="${escapeHtml(year)} 年，共 ${flights.length} 条航班"><span class="year-marker-previous" aria-hidden="true">⇱ ${escapeHtml(previousYear)}</span><strong>${escapeHtml(year)}</strong><span class="year-marker-current" aria-hidden="true">⇲</span><small>${flights.length} FLIGHTS</small></div>${flights.map(recordCardMarkup).join('')}${index === yearEntries.length - 1 ? '<div class="grid-tail-spacer" aria-hidden="true"></div>' : ''}</div></section>`;
+  }).join('');
   updateArchiveViewport();
   mountEditorPlaceholder();
   $('#filter-result-count').textContent = `${visible.length} 条符合`;
