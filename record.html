@@ -13,14 +13,14 @@
 <body>
   <header class="record-toolbar">
     <div class="toolbar-left">
-      <a class="toolbar-action template-download" href="./assets/flighttable_.xlsx" download="flighttable.xlsx"><span aria-hidden="true">↓</span><strong>下载模板</strong></a>
-      <label class="toolbar-action toolbar-file" id="file-drop" for="existing-file"><input id="existing-file" type="file" accept=".csv,.xlsx,.json,.flightcanvas" hidden><span aria-hidden="true">＋</span><strong>加载文件</strong></label>
-      <button class="toolbar-action toolbar-clear" id="clear-all" type="button"><span aria-hidden="true">×</span><strong>清空数据</strong></button>
+      <a class="toolbar-action template-download" href="./assets/flighttable_.xlsx" download="flighttable.xlsx"><span aria-hidden="true">↓</span><strong><small>希望本地录入？</small>下载表格模板</strong></a>
+      <label class="toolbar-action toolbar-file" id="file-drop" for="existing-file"><input id="existing-file" type="file" accept=".csv,.xlsx,.json,.flightcanvas" hidden><span aria-hidden="true">＋</span><strong><small>导入本地数据</small>补充 / 检查</strong></label>
+      <button class="toolbar-action toolbar-clear" id="clear-all" type="button"><span aria-hidden="true">×</span><strong><small>清空</small>数据</strong></button>
     </div>
     <div class="toolbar-title-wrap"><div class="toolbar-title" aria-label="Flight Canvas">FLIGHT CANVAS</div></div>
     <div class="toolbar-right">
-      <button class="transfer-button transfer-sillage" type="button" data-transfer="sillage"><img src="./assets/sillage-du-ciel.svg" alt="Sillage du Ciel"></button>
-      <button class="transfer-button transfer-calque" type="button" data-transfer="calque"><img src="./assets/calque-du-ciel.svg" alt="Calque du Ciel"></button>
+      <button class="transfer-button transfer-sillage" type="button" data-transfer="sillage"><span class="transfer-copy">导出数据至</span><img src="./assets/sillage-du-ciel.svg" alt="Sillage du Ciel"></button>
+      <button class="transfer-button transfer-calque" type="button" data-transfer="calque"><span class="transfer-copy">导出数据至</span><img src="./assets/calque-du-ciel.svg" alt="Calque du Ciel"></button>
     </div>
   </header>
   <button class="filter-bookmark" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-drawer"><span>筛选</span><i aria-hidden="true"></i></button>
