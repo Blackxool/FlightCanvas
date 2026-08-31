@@ -74,3 +74,5 @@ html,body{width:100%!important;height:100%!important;min-width:1080px!important;
 .toolbar-action strong,.toolbar-action strong small,.toolbar-clear strong,.toolbar-clear strong small{color:#fff!important;font-weight:800!important}
 .toolbar-action strong small{font-weight:700!important}
 .template-download{--toolbar-action-color:#16856d!important}.toolbar-file{--toolbar-action-color:#1677c8!important}.toolbar-clear{--toolbar-action-color:#d9363e!important}
+
+.toolbar-left .toolbar-action{padding:0 18px!important}.toolbar-left .template-download{min-width:172px}.toolbar-left .toolbar-file{min-width:162px}.toolbar-left .toolbar-clear{min-width:116px}.toolbar-left .toolbar-action strong{font-size:12px!important;line-height:1.08}.toolbar-left .toolbar-action strong small{font-size:9px!important}
