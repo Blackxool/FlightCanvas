@@ -34,7 +34,7 @@ const demoFlights = [];
 const defaultWidgets = [
   { id: 'default-stack-map', type: 'stack', x: 0, y: 0, w: 4, h: 3, settings: { direction: 'up', duration: 2.5, activeIndex: 1, children: [
     { id: 'default-heatmap', type: 'heatmap', x: 0, y: 0, w: 4, h: 3, settings: { heatmapLocationMode: 'city', airportLabelMode: 'chinese', highlightColor: '#1677c8' }, appearance: 'inherit' },
-    { id: 'default-map', type: 'map', x: 0, y: 0, w: 4, h: 3, settings: { airportLabelMode: 'iata', airportVisibility: 'partial', highlightRoutes: '', highlightColor: '#e9573f' }, appearance: 'inherit' },
+    { id: 'default-map', type: 'map', x: 0, y: 0, w: 4, h: 3, settings: { airportLabelMode: 'iata', airportNameplateMode: 'hanging', highlightRoutes: '', highlightColor: '#e9573f' }, appearance: 'inherit' },
   ] } },
   { id: 'default-summary', type: 'summary', x: 2, y: 3, w: 1, h: 2, appearance: 'light', settings: { metrics: ['segments', 'airports', 'distance', 'duration'] } },
   { id: 'default-extremes', type: 'extremes', x: 2, y: 5, w: 1, h: 1, settings: { extremeScope: 'airport' } },
@@ -133,7 +133,7 @@ let lastImportDuplicateRows = 0;
 const leafletMaps = new Map();
 const imagePreviewJobs = new Set();
 let calqueBackgroundEditing = false;
-const defaultCalqueMedia = { mode: 'route', imageData: '', imageName: '', mapSettings: { airportLabelMode: 'both', airportVisibility: 'all', highlightRoutes: '', notePosition: 'bottom-left', note: '' } };
+const defaultCalqueMedia = { mode: 'route', imageData: '', imageName: '', mapSettings: { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '', notePosition: 'bottom-left', note: '' } };
 let calqueMedia = structuredClone(defaultCalqueMedia);
 const FREEFORM_AIR_WALL = 0.18;
 let calqueAlignActive = false;
@@ -268,7 +268,7 @@ window.addEventListener('calque-background-update', (event) => {
     delete calqueMedia.mapSettings.imageOffsetX;
     delete calqueMedia.mapSettings.imageOffsetY;
   }
-  else if (['airportLabelMode', 'airportVisibility', 'highlightRoutes', 'highlightColor', 'notePosition', 'note'].includes(detail.key)) calqueMedia.mapSettings[detail.key] = detail.value;
+  else if (['airportLabelMode', 'airportNameplateMode', 'airportVisibility', 'highlightRoutes', 'highlightColor', 'notePosition', 'note'].includes(detail.key)) calqueMedia.mapSettings[detail.key] = detail.value;
   saveHistory();
   renderAll();
 });
@@ -422,6 +422,7 @@ function applyProjectState(saved, options = {}) {
     ...(saved.calqueMedia || {}),
     mapSettings: { ...defaultCalqueMedia.mapSettings, ...(saved.calqueMedia?.mapSettings || {}) }
   };
+  if (!saved.calqueMedia?.mapSettings?.airportNameplateMode && saved.calqueMedia?.mapSettings?.airportVisibility === 'none') calqueMedia.mapSettings.airportNameplateMode = 'none';
   if (!Object.hasOwn(saved.canvas || {}, 'originReady')) state.canvas.originReady = false;
   if (!saved.schemaVersion) state.canvas.theme = 'system';
   const normalizeWidget = (widget) => {
@@ -440,7 +441,7 @@ function applyProjectState(saved, options = {}) {
       : widget.type === 'extremes' ? { extremeScope: 'airport' }
       : widget.type === 'trend' ? { chartType: 'line', showValues: false, showAxes: true, showPoints: true, period: 'month' }
       : widget.type === 'calendar' ? { calendarScale: '53weeks' }
-      : widget.type === 'map' ? { airportLabelMode: 'both', airportVisibility: 'all', highlightRoutes: '' }
+      : widget.type === 'map' ? { airportLabelMode: 'both', airportNameplateMode: settings.airportVisibility === 'none' ? 'none' : 'hanging', highlightRoutes: '' }
       : widget.type === 'heatmap' ? { heatmapLocationMode: 'airport', airportLabelMode: 'both' }
       : widget.type === 'text' ? { text: '', fontFamily: 'noto-sans', textAlign: 'center', fontSizeOffset: 0 }
       : widget.type === 'image' ? { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'bottom-left' }
@@ -718,6 +719,53 @@ function formatAirportLabel(code, mode = 'both', options = {}) {
   return `${chinese} ${iata}`;
 }
 
+function airportNameplateMarkup(code, mode = 'both') {
+  const iata = String(code || '').toUpperCase() || '---';
+  const chinese = String(airportFor(iata).city || iata).trim() || iata;
+  if (mode === 'iata') return `<span class="airport-nameplate-line">${escapeHtml(iata)}</span>`;
+  if (mode === 'chinese') {
+    const lines = chinese.split('/').map((line) => line.trim()).filter(Boolean);
+    return (lines.length ? lines : [chinese]).map((line) => `<span class="airport-nameplate-line">${escapeHtml(line)}</span>`).join('');
+  }
+  return `<span class="airport-nameplate-line">${escapeHtml(chinese)}</span><span class="airport-nameplate-line airport-nameplate-code">${escapeHtml(iata)}</span>`;
+}
+
+function roundedPolygonPath(points, radius) {
+  const toward = (from, to, distance) => {
+    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    const ratio = Math.min(.45, distance / length);
+    return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio };
+  };
+  return points.map((point, index) => {
+    const previous = points[(index - 1 + points.length) % points.length];
+    const next = points[(index + 1) % points.length];
+    const start = toward(point, previous, radius); const end = toward(point, next, radius);
+    return `${index ? 'L' : 'M'}${start.x.toFixed(2)} ${start.y.toFixed(2)} Q${point.x.toFixed(2)} ${point.y.toFixed(2)} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+  }).join(' ') + ' Z';
+}
+
+function applyAdaptiveAirportNameplateShape(marker) {
+  const tooltip = marker.getTooltip()?.getElement();
+  if (!tooltip?.classList.contains('airport-nameplate-trapezoid')) return;
+  const lines = [...tooltip.querySelectorAll('.airport-nameplate-line')];
+  if (lines.length < 2) return;
+  const lineWidths = lines.slice(0, 2).map((line) => Math.max(1, line.getBoundingClientRect().width));
+  const horizontalPadding = 18; const width = Math.ceil(Math.max(...lineWidths) + horizontalPadding * 2); const height = Math.ceil(tooltip.getBoundingClientRect().height);
+  const topWidth = Math.min(width, lineWidths[0] + horizontalPadding * 2); const bottomWidth = Math.min(width, lineWidths[1] + horizontalPadding * 2);
+  const points = [
+    { x: (width - topWidth) / 2, y: 0 }, { x: (width + topWidth) / 2, y: 0 },
+    { x: (width + bottomWidth) / 2, y: height }, { x: (width - bottomWidth) / 2, y: height },
+  ];
+  const path = roundedPolygonPath(points, 9);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path fill="white" d="${path}"/></svg>`;
+  const mask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  tooltip.style.width = `${width}px`;
+  tooltip.style.webkitMask = `${mask} center / 100% 100% no-repeat`;
+  tooltip.style.mask = `${mask} center / 100% 100% no-repeat`;
+  tooltip.dataset.nameplateTopRatio = String(topWidth / width);
+  tooltip.dataset.nameplateBottomRatio = String(bottomWidth / width);
+}
+
 function parseFlightMinutes(value) {
   const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/); if (!match) return null;
   const hours = Number(match[1]); const minutes = Number(match[2]);
@@ -940,10 +988,10 @@ function highlightRouteInputValidation(input) {
 function renderMapSettings(widget) {
   const value = widget.settings?.highlightRoutes || '';
   const validation = highlightRouteInputValidation(value);
-  const visibility = ['none', 'partial', 'all'].includes(widget.settings?.airportVisibility) ? widget.settings.airportVisibility : 'all';
-  const visibilityOptions = [['none', '不显示'], ['partial', '部分显示'], ['all', '全部显示']].map(([mode, label]) => `<button class="${visibility === mode ? 'active-choice' : ''}" data-map-airport-visibility="${widget.id}" data-value="${mode}" type="button">${label}</button>`).join('');
+  const nameplateMode = ['hanging', 'self', 'none'].includes(widget.settings?.airportNameplateMode) ? widget.settings.airportNameplateMode : widget.settings?.airportVisibility === 'none' ? 'none' : 'hanging';
+  const nameplateOptions = [['hanging', '悬挂在上方'], ['self', '自身'], ['none', '不显示']].map(([mode, label]) => `<button class="${nameplateMode === mode ? 'active-choice' : ''}" data-map-airport-nameplate="${widget.id}" data-value="${mode}" type="button">${label}</button>`).join('');
   const color = widgetThemeColor(widget);
-  return `${renderAirportLabelSettings(widget)}<div class="inspector-label">显示机场</div><div class="inspector-actions segmented-choice">${visibilityOptions}</div><div class="inspector-label">高光航线（最多 3 条）</div><div class="map-highlight-input${validation.valid ? '' : ' is-invalid'}"><input class="inspector-input" data-map-highlight-routes="${widget.id}" type="text" maxlength="47" value="${escapeHtml(value)}" placeholder="PEK-SHA;PVG-CAN" aria-invalid="${!validation.valid}"/><span class="map-highlight-error" title="${escapeHtml(validation.message)}" aria-label="${escapeHtml(validation.message)}">!</span></div><div class="inspector-label">地图操作</div><div class="inspector-actions"><button class="map-reset-button" data-reset-map-view="${widget.id}" style="--map-action-color:${color};--map-action-contrast:${contrastColorForHex(color)}" type="button">↺ 重置视角</button></div>`;
+  return `${renderAirportLabelSettings(widget)}<div class="inspector-label">机场名牌</div><div class="inspector-actions segmented-choice airport-nameplate-choice">${nameplateOptions}</div><div class="inspector-label">高光航线（最多 3 条）</div><div class="map-highlight-input${validation.valid ? '' : ' is-invalid'}"><input class="inspector-input" data-map-highlight-routes="${widget.id}" type="text" maxlength="47" value="${escapeHtml(value)}" placeholder="PEK-SHA;PVG-CAN" aria-invalid="${!validation.valid}"/><span class="map-highlight-error" title="${escapeHtml(validation.message)}" aria-label="${escapeHtml(validation.message)}">!</span></div><div class="inspector-label">地图操作</div><div class="inspector-actions"><button class="map-reset-button" data-reset-map-view="${widget.id}" style="--map-action-color:${color};--map-action-contrast:${contrastColorForHex(color)}" type="button">↺ 重置视角</button></div>`;
 }
 
 function renderHeatmapSettings(widget) {
@@ -1195,36 +1243,6 @@ function routeAirportCodes(flight) {
   return [origin, ...viaCodes, destination].filter((code, index, codes) => code && code !== codes[index - 1]);
 }
 
-function routeAirportCounts(flights) {
-  const counts = new Map();
-  flights.forEach((flight) => {
-    routeAirportCodes(flight).forEach((code) => counts.set(code, (counts.get(code) || 0) + 1));
-  });
-  return counts;
-}
-
-function installPartialRouteAirportLabels(map, records, flights) {
-  const counts = routeAirportCounts(flights);
-  const ranked = [...records].sort((left, right) => (counts.get(right.code) || 0) - (counts.get(left.code) || 0) || left.code.localeCompare(right.code));
-  const update = () => {
-    const zoom = map.getZoom();
-    const baseDistance = zoom <= 4 ? 60 : zoom <= 5 ? 50 : zoom <= 6 ? 40 : 25;
-    const occupied = [];
-    ranked.forEach((record, index) => {
-      const point = map.latLngToContainerPoint(record.point);
-      const minimumDistance = baseDistance + index * 1.5;
-      const visible = occupied.every((other) => Math.hypot(point.x - other.x, point.y - other.y) >= minimumDistance);
-      if (visible) {
-        record.marker.openTooltip();
-        occupied.push(point);
-      } else record.marker.closeTooltip();
-    });
-  };
-  map.on('zoomend', update);
-  requestAnimationFrame(update);
-  return update;
-}
-
 function installHeatmapDensityLayer(map, container, airports, color) {
   const canvas = document.createElement('canvas');
   canvas.className = 'heatmap-density-canvas';
@@ -1363,23 +1381,24 @@ function initializeRouteMaps() {
         if (window.L.polylineDecorator) window.L.polylineDecorator(pointsForRoute, { patterns: [{ offset: '56%', repeat: 0, symbol: window.L.Symbol.arrowHead({ pixelSize: 6, headAngle: 75, polygon: false, pathOptions: { color: isDark ? '#ffffff' : '#222222', weight: .85, opacity: 1, interactive: false } }) }] }).addTo(map);
       }
     });
-    const airportVisibility = ['none', 'partial', 'all'].includes(widget.settings?.airportVisibility) ? widget.settings.airportVisibility : 'all';
+    const airportNameplateMode = ['hanging', 'self', 'none'].includes(widget.settings?.airportNameplateMode) ? widget.settings.airportNameplateMode : widget.settings?.airportVisibility === 'none' ? 'none' : 'hanging';
     const airportLabelMode = widget.settings?.airportLabelMode || 'both';
-    const partialLabelRecords = [];
     [...airports.entries()].forEach(([code, airport]) => {
-      const marker = window.L.circleMarker(airport.point, { radius: 4.5, color: isDark ? '#f5f5f7' : '#202124', weight: 1.5, fillColor: isDark ? '#1c1c1e' : '#fff', fillOpacity: 1 });
-      const showLabel = airportVisibility !== 'none';
-      if (showLabel) marker.bindTooltip(escapeHtml(formatAirportLabel(code, airportLabelMode)), { permanent: true, direction: 'top', offset: [0, -5], className: 'airport-tooltip' });
+      const selfNameplate = airportNameplateMode === 'self';
+      const marker = window.L.circleMarker(airport.point, { radius: selfNameplate ? 1 : 4.5, color: isDark ? '#f5f5f7' : '#202124', weight: selfNameplate ? 0 : 1.5, opacity: selfNameplate ? 0 : 1, fillColor: isDark ? '#1c1c1e' : '#fff', fillOpacity: selfNameplate ? 0 : 1 });
+      if (airportNameplateMode !== 'none') {
+        const direction = selfNameplate ? 'center' : 'top';
+        const offset = selfNameplate ? [0, 0] : [0, -5];
+        const shape = selfNameplate && airportLabelMode !== 'iata' ? 'trapezoid' : 'capsule';
+        marker.bindTooltip(selfNameplate ? airportNameplateMarkup(code, airportLabelMode) : escapeHtml(formatAirportLabel(code, airportLabelMode)), { permanent: true, direction, offset, className: `airport-tooltip airport-nameplate-${selfNameplate ? 'self' : 'hanging'} airport-nameplate-${shape}`, opacity: 1 });
+      }
       marker.addTo(map);
-      if (airportVisibility === 'partial') partialLabelRecords.push({ code, point: airport.point, marker });
+      if (selfNameplate && airportLabelMode !== 'iata') requestAnimationFrame(() => applyAdaptiveAirportNameplateShape(marker));
     });
     const savedView = widget.settings?.mapView;
     if (savedView) map.setView(savedView.center, savedView.zoom);
     else if (points.length) map.fitBounds(window.L.latLngBounds(points), { padding: [22, 22], maxZoom: 5.4 });
     else map.setView([35.5, 103], 4.2);
-    const refreshPartialLabels = airportVisibility === 'partial' && widget.id !== 'calque-background-route'
-      ? installPartialRouteAirportLabels(map, partialLabelRecords, flights)
-      : null;
     const syncRouteHighlights = () => {
       try {
         container.querySelector('.route-highlight-overlay')?.remove();
@@ -1393,7 +1412,6 @@ function initializeRouteMaps() {
     map.on('moveend', () => {
       widget.settings ??= {};
       widget.settings.mapView = { center: [map.getCenter().lat, map.getCenter().lng], zoom: map.getZoom() };
-      refreshPartialLabels?.();
       syncRouteHighlights();
       persistProject();
     });
@@ -1663,7 +1681,7 @@ function renderFlightCardSettings(widget) {
 
 function renderAirportLabelSettings(widget) {
   const mode = widget.settings?.airportLabelMode || 'both';
-  return `<div class="inspector-label">机场显示</div><div class="inspector-actions segmented-choice"><button class="${mode === 'chinese' ? 'active-choice' : ''}" data-airport-label="${widget.id}" data-value="chinese" type="button">中文</button><button class="${mode === 'iata' ? 'active-choice' : ''}" data-airport-label="${widget.id}" data-value="iata" type="button">三字码</button><button class="${mode === 'both' ? 'active-choice' : ''}" data-airport-label="${widget.id}" data-value="both" type="button">中文 + 三字码</button></div>`;
+  return `<div class="inspector-label">机场名称</div><div class="inspector-actions segmented-choice"><button class="${mode === 'chinese' ? 'active-choice' : ''}" data-airport-label="${widget.id}" data-value="chinese" type="button">中文</button><button class="${mode === 'iata' ? 'active-choice' : ''}" data-airport-label="${widget.id}" data-value="iata" type="button">三字码</button><button class="${mode === 'both' ? 'active-choice' : ''}" data-airport-label="${widget.id}" data-value="both" type="button">中文 + 三字码</button></div>`;
 }
 
 function renderSummarySettings(widget) {
@@ -2051,7 +2069,7 @@ function layoutHasForbiddenBlank(candidate, exceptId) {
 function addWidget(type) {
   const definition = widgetDefinitions[type]; const position = findAvailableSpace(definition.default.w, definition.default.h);
   const id = `${type}-${Date.now()}`;
-  const settings = type === 'stack' ? { children: [], activeIndex: 0, direction: 'up', duration: 2.5 } : type === 'featured' ? { title: '', flightIds: [], airportLabelMode: 'both', showRemark: true, showTags: true } : type === 'summary' ? { metrics: ['segments', 'airports'] } : type === 'ranking' ? { rankingType: 'airline', airportLabelMode: 'both' } : type === 'extremes' ? { extremeScope: 'airport' } : type === 'trend' ? { chartType: 'line', showValues: false, showAxes: true, showPoints: true, period: 'month' } : type === 'calendar' ? { calendarScale: '53weeks' } : type === 'map' ? { airportLabelMode: 'both', airportVisibility: 'all', highlightRoutes: '' } : type === 'heatmap' ? { heatmapLocationMode: 'airport', airportLabelMode: 'both' } : type === 'text' ? { text: '', fontFamily: 'noto-sans', textAlign: 'center', fontSizeOffset: 0 } : type === 'image' ? { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'bottom-left' } : {};
+  const settings = type === 'stack' ? { children: [], activeIndex: 0, direction: 'up', duration: 2.5 } : type === 'featured' ? { title: '', flightIds: [], airportLabelMode: 'both', showRemark: true, showTags: true } : type === 'summary' ? { metrics: ['segments', 'airports'] } : type === 'ranking' ? { rankingType: 'airline', airportLabelMode: 'both' } : type === 'extremes' ? { extremeScope: 'airport' } : type === 'trend' ? { chartType: 'line', showValues: false, showAxes: true, showPoints: true, period: 'month' } : type === 'calendar' ? { calendarScale: '53weeks' } : type === 'map' ? { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '' } : type === 'heatmap' ? { heatmapLocationMode: 'airport', airportLabelMode: 'both' } : type === 'text' ? { text: '', fontFamily: 'noto-sans', textAlign: 'center', fontSizeOffset: 0 } : type === 'image' ? { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'bottom-left' } : {};
   closeCardPicker();
   state.widgets.push({ id, type, ...position, ...definition.default, settings }); state.selectedWidgetId = id; saveHistory(); renderAll(); showToast(`已添加${definition.name}`);
   requestAnimationFrame(() => fitCanvas(true));
@@ -2102,7 +2120,7 @@ function createWidgetInStack(type) {
   const stack = state.widgets.find((widget) => widget.id === stackPickerTarget?.stackId && widget.type === 'stack');
   const definition = widgetDefinitions[type];
   if (!stack || !definition || type === 'stack' || stackChildren(stack).length >= 2) return;
-  const settings = type === 'featured' ? { title: '', flightIds: [], airportLabelMode: 'both', showRemark: true, showTags: true } : type === 'summary' ? { metrics: ['segments', 'airports'] } : type === 'ranking' ? { rankingType: 'airline', airportLabelMode: 'both' } : type === 'extremes' ? { extremeScope: 'airport' } : type === 'trend' ? { chartType: 'line', showValues: false, showAxes: true, showPoints: true, period: 'month' } : type === 'calendar' ? { calendarScale: '53weeks' } : type === 'map' ? { airportLabelMode: 'both', airportVisibility: 'all', highlightRoutes: '' } : type === 'heatmap' ? { heatmapLocationMode: 'airport', airportLabelMode: 'both' } : type === 'text' ? { text: '', fontFamily: 'noto-sans', textAlign: 'center', fontSizeOffset: 0 } : type === 'image' ? { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'bottom-left' } : {};
+  const settings = type === 'featured' ? { title: '', flightIds: [], airportLabelMode: 'both', showRemark: true, showTags: true } : type === 'summary' ? { metrics: ['segments', 'airports'] } : type === 'ranking' ? { rankingType: 'airline', airportLabelMode: 'both' } : type === 'extremes' ? { extremeScope: 'airport' } : type === 'trend' ? { chartType: 'line', showValues: false, showAxes: true, showPoints: true, period: 'month' } : type === 'calendar' ? { calendarScale: '53weeks' } : type === 'map' ? { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '' } : type === 'heatmap' ? { heatmapLocationMode: 'airport', airportLabelMode: 'both' } : type === 'text' ? { text: '', fontFamily: 'noto-sans', textAlign: 'center', fontSizeOffset: 0 } : type === 'image' ? { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'bottom-left' } : {};
   const child = { id: `${type}-${Date.now()}`, type, x: 0, y: 0, w: stack.w, h: stack.h, settings };
   stack.settings.children.push(child);
   state.selectedWidgetId = child.id;
@@ -2736,18 +2754,46 @@ function drawMapTooltip(context, tooltip, mapBox, canvasScale) {
   const box = mapSnapshotBox(tooltip, mapBox, canvasScale);
   const style = getComputedStyle(tooltip);
   const heatmapLabel = tooltip.classList.contains('heatmap-airport');
+  const selfNameplate = tooltip.classList.contains('airport-nameplate-self');
+  const trapezoid = tooltip.classList.contains('airport-nameplate-trapezoid');
   const radius = Math.min(8, box.height / 2);
   if (!heatmapLabel) {
     context.fillStyle = style.backgroundColor || 'rgba(255,255,255,.86)';
     context.beginPath();
-    context.roundRect(box.x, box.y, box.width, box.height, radius);
+    if (trapezoid) {
+      const topWidth = box.width * Math.max(0, Math.min(1, Number(tooltip.dataset.nameplateTopRatio) || 1));
+      const bottomWidth = box.width * Math.max(0, Math.min(1, Number(tooltip.dataset.nameplateBottomRatio) || 1));
+      const points = [
+        { x: box.x + (box.width - topWidth) / 2, y: box.y }, { x: box.x + (box.width + topWidth) / 2, y: box.y },
+        { x: box.x + (box.width + bottomWidth) / 2, y: box.y + box.height }, { x: box.x + (box.width - bottomWidth) / 2, y: box.y + box.height },
+      ];
+      const toward = (from, to, distance) => { const length = Math.hypot(to.x - from.x, to.y - from.y) || 1; const ratio = Math.min(.45, distance / length); return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio }; };
+      points.forEach((point, index) => {
+        const previous = points[(index - 1 + points.length) % points.length]; const next = points[(index + 1) % points.length];
+        const start = toward(point, previous, 9); const end = toward(point, next, 9);
+        if (!index) context.moveTo(start.x, start.y); else context.lineTo(start.x, start.y);
+        context.quadraticCurveTo(point.x, point.y, end.x, end.y);
+      });
+      context.closePath();
+    } else context.roundRect(box.x, box.y, box.width, box.height, radius);
     context.fill();
   }
-  context.font = `${style.fontWeight} ${parseFloat(style.fontSize) / canvasScale}px ${style.fontFamily}`;
   context.fillStyle = style.color;
   context.textBaseline = 'middle';
-  context.textAlign = heatmapLabel ? 'center' : 'left';
-  context.fillText(tooltip.textContent.trim(), heatmapLabel ? box.x + box.width / 2 : box.x + 5 / canvasScale, box.y + box.height / 2);
+  const lines = selfNameplate ? [...tooltip.querySelectorAll('.airport-nameplate-line')] : [];
+  if (lines.length) {
+    context.textAlign = 'center';
+    const lineHeight = box.height / lines.length;
+    lines.forEach((line, index) => {
+      const lineStyle = getComputedStyle(line);
+      context.font = `${lineStyle.fontWeight} ${parseFloat(lineStyle.fontSize) / canvasScale}px ${lineStyle.fontFamily}`;
+      context.fillText(line.textContent.trim(), box.x + box.width / 2, box.y + lineHeight * (index + .5));
+    });
+  } else {
+    context.font = `${style.fontWeight} ${parseFloat(style.fontSize) / canvasScale}px ${style.fontFamily}`;
+    context.textAlign = heatmapLabel ? 'center' : 'left';
+    context.fillText(tooltip.textContent.trim(), heatmapLabel ? box.x + box.width / 2 : box.x + 5 / canvasScale, box.y + box.height / 2);
+  }
   context.textAlign = 'start';
 }
 
@@ -3126,6 +3172,7 @@ function bindEvents() {
     const airportLabel = event.target.closest('[data-airport-label]'); if (airportLabel) { const widget = findWidgetById(airportLabel.dataset.airportLabel); if (widget) { widget.settings ??= {}; widget.settings.airportLabelMode = airportLabel.dataset.value; saveHistory(); renderAll(); } return; }
     const heatmapLocation = event.target.closest('[data-heatmap-location]'); if (heatmapLocation) { const widget = findWidgetById(heatmapLocation.dataset.heatmapLocation); if (widget) { widget.settings ??= {}; widget.settings.heatmapLocationMode = heatmapLocation.dataset.value === 'city' ? 'city' : 'airport'; saveHistory(); renderAll(); } return; }
     const mapAirportVisibility = event.target.closest('[data-map-airport-visibility]'); if (mapAirportVisibility) { const widget = findWidgetById(mapAirportVisibility.dataset.mapAirportVisibility); if (widget) { widget.settings ??= {}; widget.settings.airportVisibility = mapAirportVisibility.dataset.value; saveHistory(); renderAll(); } return; }
+    const mapAirportNameplate = event.target.closest('[data-map-airport-nameplate]'); if (mapAirportNameplate) { const widget = findWidgetById(mapAirportNameplate.dataset.mapAirportNameplate); if (widget) { widget.settings ??= {}; widget.settings.airportNameplateMode = mapAirportNameplate.dataset.value; saveHistory(); renderAll(); } return; }
     const rankingType = event.target.closest('[data-ranking-type]'); if (rankingType) { const widget = findWidgetById(rankingType.dataset.rankingType); if (widget) { widget.settings ??= {}; widget.settings.rankingType = rankingType.dataset.value; saveHistory(); renderAll(); } return; }
     const textAlign = event.target.closest('[data-text-align]'); if (textAlign) { const widget = findWidgetById(textAlign.dataset.textAlign); if (widget) { widget.settings ??= {}; widget.settings.textAlign = textAlign.dataset.value; saveHistory(); renderAll(); } return; }
     const imageNotePosition = event.target.closest('[data-image-note-position]'); if (imageNotePosition) { const widget = findWidgetById(imageNotePosition.dataset.imageNotePosition); if (widget) { widget.settings ??= {}; widget.settings.notePosition = imageNotePosition.dataset.value; saveHistory(); renderAll(); } return; }
