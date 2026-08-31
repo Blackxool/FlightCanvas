@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#08090a" media="(prefers-color-scheme:dark)">
   <link rel="icon" href="./assets/SC.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./shared/shell.css?v=20260830-original-card">
-  <link rel="stylesheet" href="./record.css?v=20260831-primary-tag-4">
+  <link rel="stylesheet" href="./record.css?v=20260831-editor-flow-2">
   <title>Flight Canvas · 数据录入</title>
 </head>
 <body>
@@ -54,9 +54,9 @@
           <label class="airport-editor airport-editor-right"><span>* 到达机场</span><input id="destination-iata" name="destinationIata" type="text" maxlength="20" placeholder="SHA" autocomplete="off" required><small id="destination-name">上海/虹桥</small><input class="time-editor" name="arrivalTime" type="text" inputmode="numeric" maxlength="5" placeholder="23:55" aria-label="到达时间"><div class="airport-suggestions" id="destination-suggestions"></div></label>
         </div>
         <div class="flight-card-footer editor-footer">
-          <label><span>机型</span><input name="aircraftType" type="text" maxlength="24" placeholder="A333"></label>
+          <label><span>机型</span><input name="aircraftType" type="text" maxlength="24" placeholder="A359"></label>
           <label class="remark-editor"><span>备注</span><input name="remark" type="text" maxlength="160" placeholder="星空联盟彩绘; via HAK; 共享航班"></label>
-          <label class="registration-editor"><span>注册号</span><input name="registration" type="text" maxlength="24" placeholder="B-1097"></label>
+          <label class="registration-editor"><span>注册号</span><input name="registration" type="text" maxlength="24" placeholder="B-1070"></label>
         </div>
         <div class="editor-bottom"><div class="form-message" id="form-message" role="alert"></div></div>
       </form>
@@ -70,6 +70,6 @@
     </section>
   </main>
   <div class="toast" id="toast" role="status"></div>
-  <script type="module" src="./record.js?v=20260831-primary-tag-4"></script>
+  <script type="module" src="./record.js?v=20260831-editor-flow-2"></script>
 </body>
 </html>
