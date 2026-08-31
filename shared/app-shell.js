@@ -13,7 +13,7 @@ async function loadScript(src) {
   });
 }
 
-const response = await fetch('../shared/shell.html?v=20260831-unified-disclaimer');
+const response = await fetch('../shared/shell.html?v=20260831-attribution-width');
 if (!response.ok) throw new Error(`Shared shell failed: ${response.status}`);
 document.body.innerHTML = (await response.text()).replaceAll('Sillage du Ciel', config.projectName);
 document.body.dataset.canvasMode = config.canvasMode;
