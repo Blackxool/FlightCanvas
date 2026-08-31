@@ -176,7 +176,8 @@ function airportName(code) {
 
 function updateAirportField(kind, showSuggestions = true) {
   const input = $(`#${kind}-iata`); const code = resolveAirportCode(input.value); const suggestions = $(`#${kind}-suggestions`);
-  $(`#${kind}-name`).textContent = code ? airportName(code) : '三字码或中文机场名';
+  const exampleName = kind === 'origin' ? '北京/首都' : '上海/虹桥';
+  $(`#${kind}-name`).textContent = code ? airportName(code) : (input.value.trim() ? '三字码或中文机场名' : exampleName);
   const matches = airportMatches(input.value);
   suggestions.innerHTML = matches.map(([iata, airport]) => `<button type="button" data-airport-code="${escapeHtml(iata)}"><b>${escapeHtml(iata)}</b><span>${escapeHtml(airport.name)}</span></button>`).join('');
   suggestions.classList.toggle('show', showSuggestions && Boolean(input.value.trim()) && Boolean(matches.length));
