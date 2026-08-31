@@ -134,4 +134,32 @@ html,body{width:100%!important;height:100%!important;min-width:1080px!important;
 .floating-entry .editor-footer label span{font-size:9px}
 .floating-entry .editor-footer input{font-size:17px;line-height:1.05}
 
+/* Field captions sit above their values; airport times use their own line. */
+.floating-entry .flight-editor-card{grid-template-rows:48px minmax(0,1fr) 56px 12px;padding-top:17px!important}
+.floating-entry .editor-card-top{align-items:start}
+.floating-entry .editor-card-top .card-input{display:grid;grid-template-rows:auto auto;gap:3px;align-items:start}
+.floating-entry .editor-card-top .card-input span{font-size:13px;line-height:1}
+.floating-entry .editor-card-top .card-input input{font-size:20px;line-height:1.05}
+.floating-entry .editor-card-top .tag-editor{justify-content:stretch}
+.floating-entry .editor-card-top .date-input{justify-content:stretch}
+.floating-entry .editor-card-top .date-input span,.floating-entry .editor-card-top .date-input input{text-align:right}
+.floating-entry .airport-editor{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;row-gap:2px;column-gap:0;align-content:center;align-items:start}
+.floating-entry .airport-editor>span,.floating-entry .airport-editor>input:first-of-type,.floating-entry .airport-editor>small,.floating-entry .airport-editor .time-editor{grid-column:1}
+.floating-entry .airport-editor>span{font-size:13px;line-height:1}
+.floating-entry .airport-editor>input:first-of-type{font-size:47px;line-height:.96}
+.floating-entry .airport-editor>small{font-size:18px;line-height:1.05}
+.floating-entry .airport-editor .time-editor{width:100%!important;margin-top:3px;font-size:20px;line-height:1.05;text-align:left}
+.floating-entry .airport-editor-right{justify-items:end;text-align:right}
+.floating-entry .airport-editor-right>input:first-of-type,.floating-entry .airport-editor-right>small,.floating-entry .airport-editor-right .time-editor{text-align:right}
+.floating-entry .distance-editor{top:-13px;display:grid;grid-template-rows:auto auto;gap:2px;justify-items:center}
+.floating-entry .distance-editor small{font-size:13px;line-height:1}
+.floating-entry .distance-editor input{font-size:19px;line-height:1}
+.floating-entry .editor-footer{align-items:start;padding-top:7px}
+.floating-entry .editor-footer label{display:grid;grid-template-rows:auto auto;gap:3px;align-items:start}
+.floating-entry .editor-footer label span{font-size:12px;line-height:1}
+.floating-entry .editor-footer input{font-size:17px;line-height:1.05}
+.floating-entry .editor-footer .remark-editor{justify-content:stretch}
+.floating-entry .editor-footer .registration-editor{justify-content:stretch}
+.floating-entry .editor-footer .registration-editor span,.floating-entry .editor-footer .registration-editor input{text-align:right}
+
 .toolbar-title-link,.toolbar-title-link:visited,.toolbar-title-link:hover,.toolbar-title-link:focus,.toolbar-title-link:focus-visible{color:inherit;text-decoration:none;outline:0}
