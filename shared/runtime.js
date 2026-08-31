@@ -131,6 +131,8 @@ let motionPreviewVisible = false;
 let motionExportStartedAt = 0;
 let lastImportDuplicateRows = 0;
 const leafletMaps = new Map();
+const routeMapTimers = new Set();
+const retiredMapTimers = new Set();
 const imagePreviewJobs = new Set();
 let calqueBackgroundEditing = false;
 const defaultCalqueMedia = { mode: 'route', imageData: '', imageName: '', mapSettings: { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '', notePosition: 'bottom-left', note: '' } };
@@ -240,7 +242,7 @@ window.addEventListener('calque-media-change', (event) => {
   calqueMedia.mapSettings = { ...defaultCalqueMedia.mapSettings, ...(calqueMedia.mapSettings || {}) };
   document.documentElement.dataset.calqueMediaMode = calqueMedia.mode;
   document.documentElement.dataset.calqueImageName = calqueMedia.imageName || '';
-  window.__calqueMediaState = { mode: calqueMedia.mode, imageData: calqueMedia.imageData || '', imageName: calqueMedia.imageName || '' };
+  window.__calqueMediaState = { mode: calqueMedia.mode, imageData: calqueMedia.imageData || '', imageName: calqueMedia.imageName || '', mapSettings: structuredClone(calqueMedia.mapSettings) };
   const backgroundSettings = $('.calque-media-choice');
   if (backgroundSettings) backgroundSettings.dataset.media = calqueMedia.mode;
   renderCanvas();
@@ -423,6 +425,10 @@ function applyProjectState(saved, options = {}) {
     mapSettings: { ...defaultCalqueMedia.mapSettings, ...(saved.calqueMedia?.mapSettings || {}) }
   };
   if (!saved.calqueMedia?.mapSettings?.airportNameplateMode && saved.calqueMedia?.mapSettings?.airportVisibility === 'none') calqueMedia.mapSettings.airportNameplateMode = 'none';
+  if (isFreeformCanvas()) {
+    window.__calqueMediaState = { mode: calqueMedia.mode, imageData: calqueMedia.imageData || '', imageName: calqueMedia.imageName || '', mapSettings: structuredClone(calqueMedia.mapSettings) };
+    window.dispatchEvent(new CustomEvent('calque-media-restored', { detail: window.__calqueMediaState }));
+  }
   if (!Object.hasOwn(saved.canvas || {}, 'originReady')) state.canvas.originReady = false;
   if (!saved.schemaVersion) state.canvas.theme = 'system';
   const normalizeWidget = (widget) => {
@@ -730,18 +736,27 @@ function airportNameplateMarkup(code, mode = 'both') {
   return `<span class="airport-nameplate-line">${escapeHtml(chinese)}</span><span class="airport-nameplate-line airport-nameplate-code">${escapeHtml(iata)}</span>`;
 }
 
-function roundedPolygonPath(points, radius) {
-  const toward = (from, to, distance) => {
-    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-    const ratio = Math.min(.45, distance / length);
-    return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio };
-  };
+function roundedPolygonGeometry(points, radius) {
   return points.map((point, index) => {
-    const previous = points[(index - 1 + points.length) % points.length];
-    const next = points[(index + 1) % points.length];
-    const start = toward(point, previous, radius); const end = toward(point, next, radius);
-    return `${index ? 'L' : 'M'}${start.x.toFixed(2)} ${start.y.toFixed(2)} Q${point.x.toFixed(2)} ${point.y.toFixed(2)} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
-  }).join(' ') + ' Z';
+    const previous = points[(index - 1 + points.length) % points.length]; const next = points[(index + 1) % points.length];
+    const previousLength = Math.hypot(previous.x - point.x, previous.y - point.y) || 1; const nextLength = Math.hypot(next.x - point.x, next.y - point.y) || 1;
+    const previousUnit = { x: (previous.x - point.x) / previousLength, y: (previous.y - point.y) / previousLength };
+    const nextUnit = { x: (next.x - point.x) / nextLength, y: (next.y - point.y) / nextLength };
+    const angle = Math.acos(Math.max(-1, Math.min(1, previousUnit.x * nextUnit.x + previousUnit.y * nextUnit.y)));
+    const tangentForRadius = radius / Math.max(.001, Math.tan(angle / 2));
+    const tangent = Math.min(tangentForRadius, previousLength * .45, nextLength * .45);
+    const effectiveRadius = tangent * Math.tan(angle / 2);
+    return {
+      point,
+      start: { x: point.x + previousUnit.x * tangent, y: point.y + previousUnit.y * tangent },
+      end: { x: point.x + nextUnit.x * tangent, y: point.y + nextUnit.y * tangent },
+      radius: effectiveRadius,
+    };
+  });
+}
+
+function roundedPolygonPath(points, radius) {
+  return roundedPolygonGeometry(points, radius).map((corner, index) => `${index ? 'L' : 'M'}${corner.start.x.toFixed(2)} ${corner.start.y.toFixed(2)} A${corner.radius.toFixed(2)} ${corner.radius.toFixed(2)} 0 0 1 ${corner.end.x.toFixed(2)} ${corner.end.y.toFixed(2)}`).join(' ') + ' Z';
 }
 
 function applyAdaptiveAirportNameplateShape(marker) {
@@ -749,12 +764,16 @@ function applyAdaptiveAirportNameplateShape(marker) {
   if (!tooltip?.classList.contains('airport-nameplate-trapezoid')) return;
   const lines = [...tooltip.querySelectorAll('.airport-nameplate-line')];
   if (lines.length < 2) return;
-  const lineWidths = lines.slice(0, 2).map((line) => Math.max(1, line.getBoundingClientRect().width));
-  const horizontalPadding = 7; const width = Math.ceil(Math.max(...lineWidths) + horizontalPadding * 2); const height = Math.ceil(tooltip.getBoundingClientRect().height);
-  const topWidth = Math.min(width, lineWidths[0] + horizontalPadding * 2); const bottomWidth = Math.min(width, lineWidths[1] + horizontalPadding * 2);
+  const lineWidths = lines.slice(0, 2).map((line) => Math.max(1, line.offsetWidth));
+  const horizontalPadding = 7; const strokeInset = 1;
+  const width = Math.ceil(Math.max(...lineWidths) + horizontalPadding * 2 + strokeInset * 2); const height = Math.ceil(tooltip.offsetHeight + strokeInset * 2);
+  let topWidth = Math.min(width - strokeInset * 2, lineWidths[0] + horizontalPadding * 2); let bottomWidth = Math.min(width - strokeInset * 2, lineWidths[1] + horizontalPadding * 2);
+  const maximumEdgeDifference = Math.max(8, (height - strokeInset * 2) * .8);
+  if (topWidth - bottomWidth > maximumEdgeDifference) bottomWidth = topWidth - maximumEdgeDifference;
+  if (bottomWidth - topWidth > maximumEdgeDifference) topWidth = bottomWidth - maximumEdgeDifference;
   const points = [
-    { x: (width - topWidth) / 2, y: 0 }, { x: (width + topWidth) / 2, y: 0 },
-    { x: (width + bottomWidth) / 2, y: height }, { x: (width - bottomWidth) / 2, y: height },
+    { x: (width - topWidth) / 2, y: strokeInset }, { x: (width + topWidth) / 2, y: strokeInset },
+    { x: (width + bottomWidth) / 2, y: height - strokeInset }, { x: (width - bottomWidth) / 2, y: height - strokeInset },
   ];
   const path = roundedPolygonPath(points, 9);
   const computed = getComputedStyle(tooltip);
@@ -763,6 +782,7 @@ function applyAdaptiveAirportNameplateShape(marker) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path fill="${fill}" stroke="${stroke}" stroke-width="1.5" vector-effect="non-scaling-stroke" d="${path}"/></svg>`;
   const background = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   tooltip.style.width = `${width}px`;
+  tooltip.style.height = `${height}px`;
   tooltip.style.backgroundColor = 'transparent';
   tooltip.style.backgroundImage = background;
   tooltip.style.backgroundPosition = 'center';
@@ -770,6 +790,7 @@ function applyAdaptiveAirportNameplateShape(marker) {
   tooltip.style.backgroundSize = '100% 100%';
   tooltip.dataset.nameplateTopRatio = String(topWidth / width);
   tooltip.dataset.nameplateBottomRatio = String(bottomWidth / width);
+  tooltip.dataset.nameplateStrokeInset = String(strokeInset / width);
   tooltip.dataset.nameplateFill = fill;
   tooltip.dataset.nameplateStroke = stroke;
 }
@@ -1208,8 +1229,26 @@ function renderMap(widget, flights) {
 
 function disposeRouteMaps() {
   if (routeMapRetry) { clearTimeout(routeMapRetry); routeMapRetry = null; }
-  leafletMaps.forEach((map) => { try { map.remove(); } catch { /* Leaflet may already be detached during refresh. */ } });
+  routeMapTimers.forEach((timer) => clearTimeout(timer));
+  routeMapTimers.clear();
+  leafletMaps.forEach((map) => {
+    try { map.stop(); map._panAnim?.stop(); map.off(); } catch { /* Leaflet may already be detached during refresh. */ }
+    const timer = setTimeout(() => {
+      retiredMapTimers.delete(timer);
+      try { map.remove(); } catch { /* Leaflet may already be detached during delayed cleanup. */ }
+    }, 1000);
+    retiredMapTimers.add(timer);
+  });
   leafletMaps.clear();
+}
+
+function scheduleRouteMapTask(map, callback) {
+  const timer = setTimeout(() => {
+    routeMapTimers.delete(timer);
+    if (!map?._container || !map._loaded) return;
+    callback();
+  }, 0);
+  routeMapTimers.add(timer);
 }
 
 function heatmapAirportData(flights, locationMode = 'airport') {
@@ -1327,7 +1366,7 @@ function initializeRouteMaps() {
     const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     let map;
     try {
-      map = window.L.map(container, { attributionControl: false, zoomControl: false, preferCanvas: false, zoomSnap: .25, zoomDelta: .5, scrollWheelZoom: false, dragging: false, touchZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false });
+      map = window.L.map(container, { attributionControl: false, zoomControl: false, preferCanvas: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, zoomSnap: .25, zoomDelta: .5, scrollWheelZoom: false, dragging: false, touchZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false });
     } catch {
       if (!routeMapRetry) routeMapRetry = setTimeout(() => { routeMapRetry = null; initializeRouteMaps(); }, 160);
       return;
@@ -1362,7 +1401,7 @@ function initializeRouteMaps() {
       });
       map.on('click', () => selectRenderedMapWidget(widget));
       leafletMaps.set(widget.id, map);
-      setTimeout(() => { map.invalidateSize(); redrawDensity(); }, 0);
+      scheduleRouteMapTask(map, () => { map.invalidateSize(); redrawDensity(); });
       return;
     }
     const points = [];
@@ -1425,7 +1464,7 @@ function initializeRouteMaps() {
     });
     map.on('click', () => selectRenderedMapWidget(widget));
     leafletMaps.set(widget.id, map);
-    setTimeout(() => { map.invalidateSize(); syncRouteHighlights(); }, 0);
+    scheduleRouteMapTask(map, () => { map.invalidateSize(); syncRouteHighlights(); });
   });
   updateMapEditability();
 }
@@ -2771,16 +2810,14 @@ function drawMapTooltip(context, tooltip, mapBox, canvasScale) {
     if (trapezoid) {
       const topWidth = box.width * Math.max(0, Math.min(1, Number(tooltip.dataset.nameplateTopRatio) || 1));
       const bottomWidth = box.width * Math.max(0, Math.min(1, Number(tooltip.dataset.nameplateBottomRatio) || 1));
+      const strokeInset = Math.max(.5 / canvasScale, box.width * Math.max(0, Number(tooltip.dataset.nameplateStrokeInset) || 0));
       const points = [
-        { x: box.x + (box.width - topWidth) / 2, y: box.y }, { x: box.x + (box.width + topWidth) / 2, y: box.y },
-        { x: box.x + (box.width + bottomWidth) / 2, y: box.y + box.height }, { x: box.x + (box.width - bottomWidth) / 2, y: box.y + box.height },
+        { x: box.x + (box.width - topWidth) / 2, y: box.y + strokeInset }, { x: box.x + (box.width + topWidth) / 2, y: box.y + strokeInset },
+        { x: box.x + (box.width + bottomWidth) / 2, y: box.y + box.height - strokeInset }, { x: box.x + (box.width - bottomWidth) / 2, y: box.y + box.height - strokeInset },
       ];
-      const toward = (from, to, distance) => { const length = Math.hypot(to.x - from.x, to.y - from.y) || 1; const ratio = Math.min(.45, distance / length); return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio }; };
-      points.forEach((point, index) => {
-        const previous = points[(index - 1 + points.length) % points.length]; const next = points[(index + 1) % points.length];
-        const start = toward(point, previous, 9); const end = toward(point, next, 9);
-        if (!index) context.moveTo(start.x, start.y); else context.lineTo(start.x, start.y);
-        context.quadraticCurveTo(point.x, point.y, end.x, end.y);
+      roundedPolygonGeometry(points, 9 / canvasScale).forEach((corner, index) => {
+        if (!index) context.moveTo(corner.start.x, corner.start.y); else context.lineTo(corner.start.x, corner.start.y);
+        context.arcTo(corner.point.x, corner.point.y, corner.end.x, corner.end.y, corner.radius);
       });
       context.closePath();
     } else context.roundRect(box.x, box.y, box.width, box.height, radius);
@@ -3595,7 +3632,7 @@ function bindEvents() {
       selected?.type === 'stack' ? dissolveStack(selected.id) : removeWidget(state.selectedWidgetId);
     }
   });
-  window.addEventListener('beforeunload', () => { cancelAnimationFrame(motionPreviewFrame); if (motionDownloadUrl) URL.revokeObjectURL(motionDownloadUrl); });
+  window.addEventListener('beforeunload', () => { cancelAnimationFrame(motionPreviewFrame); retiredMapTimers.forEach((timer) => clearTimeout(timer)); retiredMapTimers.clear(); if (motionDownloadUrl) URL.revokeObjectURL(motionDownloadUrl); });
 }
 
 async function importFile(file) {
@@ -3689,7 +3726,7 @@ async function initializeApp() {
   const recordTransferCount = await consumeRecordTransfer();
   document.documentElement.dataset.calqueMediaMode = calqueMedia.mode;
   document.documentElement.dataset.calqueImageName = calqueMedia.imageName || '';
-  window.__calqueMediaState = { mode: calqueMedia.mode, imageData: calqueMedia.imageData || '', imageName: calqueMedia.imageName || '' };
+  window.__calqueMediaState = { mode: calqueMedia.mode, imageData: calqueMedia.imageData || '', imageName: calqueMedia.imageName || '', mapSettings: structuredClone(calqueMedia.mapSettings) };
   window.dispatchEvent(new CustomEvent('calque-media-restored', { detail: window.__calqueMediaState }));
   persistenceReady = true;
   document.documentElement.dataset.browserCapture = window.htmlToImage?.toCanvas ? 'ready' : 'missing';

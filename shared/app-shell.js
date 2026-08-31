@@ -42,7 +42,7 @@ if (config.canvasMode === 'freeform' && config.features?.backgroundMedia !== fal
   const host = document.querySelector('#calque-upload-button-host');
   const mediaChoice = extension.querySelector('.calque-media-choice');
   document.querySelector('#app-background-settings').replaceChildren();
-  mediaChoice.insertAdjacentHTML('beforeend', `<div class="calque-route-settings"><label class="calque-route-setting"><span class="inspector-label">&#26426;&#22330;&#26174;&#31034;</span><div class="inspector-actions segmented-choice" data-background-choice="airportLabelMode"><button data-value="chinese" type="button">&#20013;&#25991;</button><button data-value="iata" type="button">&#19977;&#23383;&#30721;</button><button class="active-choice" data-value="both" type="button">&#20013;&#25991; + &#19977;&#23383;&#30721;</button></div></label><label class="calque-route-setting"><span class="inspector-label">&#39640;&#20142;&#33322;&#32447;&#65288;&#26368;&#22810; 3 &#26465;&#65289;</span><input class="inspector-input" id="calque-background-highlights" type="text" maxlength="47" placeholder="PEK-SHA;PVG-CAN" /></label></div><div class="calque-background-actions"><button id="calque-background-reset" class="calque-background-reset" type="button">&#8599; &#37325;&#32622;&#35270;&#35282;</button><button id="calque-background-confirm" class="calque-background-confirm" type="button">&#30830;&#23450;&#25490;&#29256; ^</button></div>`);
+  mediaChoice.insertAdjacentHTML('beforeend', `<div class="calque-route-settings"><label class="calque-route-setting"><span class="inspector-label">&#26426;&#22330;&#21517;&#31216;</span><div class="inspector-actions segmented-choice" data-background-choice="airportLabelMode"><button data-value="chinese" type="button">&#20013;&#25991;</button><button data-value="iata" type="button">&#19977;&#23383;&#30721;</button><button class="active-choice" data-value="both" type="button">&#20013;&#25991; + &#19977;&#23383;&#30721;</button></div></label><label class="calque-route-setting"><span class="inspector-label">&#26426;&#22330;&#21517;&#29260;</span><div class="inspector-actions segmented-choice" data-background-choice="airportNameplateMode"><button class="active-choice" data-value="hanging" type="button">&#24748;&#25346;&#22312;&#19978;&#26041;</button><button data-value="self" type="button">&#33258;&#36523;</button><button data-value="none" type="button">&#19981;&#26174;&#31034;</button></div></label><label class="calque-route-setting"><span class="inspector-label">&#39640;&#20142;&#33322;&#32447;&#65288;&#26368;&#22810; 3 &#26465;&#65289;</span><input class="inspector-input" id="calque-background-highlights" type="text" maxlength="47" placeholder="PEK-SHA;PVG-CAN" /></label></div><div class="calque-background-actions"><button id="calque-background-reset" class="calque-background-reset" type="button">&#8599; &#37325;&#32622;&#35270;&#35282;</button><button id="calque-background-confirm" class="calque-background-confirm" type="button">&#30830;&#23450;&#25490;&#29256; ^</button></div>`);
   const settings = mediaChoice;
   const setBackgroundEditing = (active) => {
     const expanded = Boolean(active);
@@ -63,9 +63,20 @@ if (config.canvasMode === 'freeform' && config.features?.backgroundMedia !== fal
       reader.readAsDataURL(file);
     }
   });
+  const syncRouteSettings = (media) => {
+    const mapSettings = media?.mapSettings || {};
+    settings.querySelectorAll('[data-background-choice]').forEach((group) => {
+      const fallback = group.dataset.backgroundChoice === 'airportLabelMode' ? 'both' : 'hanging';
+      const value = mapSettings[group.dataset.backgroundChoice] || fallback;
+      group.querySelectorAll('button[data-value]').forEach((button) => button.classList.toggle('active-choice', button.dataset.value === value));
+    });
+    const highlights = settings.querySelector('#calque-background-highlights');
+    if (highlights) highlights.value = mapSettings.highlightRoutes || '';
+  };
   window.addEventListener('calque-media-restored', (event) => {
     const media = event.detail || {};
     if (media.mode === 'image' && (media.imageData || media.imageName)) control.setImageState(media);
+    syncRouteSettings(media);
   });
   host.querySelectorAll('.route-content, .plane-content').forEach((content) => content.insertAdjacentHTML('beforeend', `<button class="calque-background-drawer-toggle" type="button" aria-label="&#25171;&#24320;&#24213;&#23618;&#23186;&#20307;&#35774;&#32622;"><i aria-hidden="true"></i></button>`));
   let lastTheme = '', lastAccent = '', lastMediaKey = '';
@@ -104,7 +115,7 @@ try {
   await loadScript('../assets/minimal_basemap.js');
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   await loadScript('../assets/html-to-image.js');
-  await import('./runtime.js?v=20260831-airport-nameplate-strokes');
+  await import('./runtime.js?v=20260901-nameplate-geometry-v4');
   await window.__flightCanvasInitialization;
 } finally {
   document.documentElement.classList.remove('flight-canvas-loading');
