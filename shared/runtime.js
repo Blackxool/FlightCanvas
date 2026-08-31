@@ -1166,9 +1166,14 @@ function heatmapAirportData(flights, locationMode = 'airport') {
 function routeAirportCodes(flight) {
   const origin = String(flight?.originIata || '').trim().toUpperCase();
   const destination = String(flight?.destinationIata || '').trim().toUpperCase();
-  const viaCodes = [...String(flight?.remark || '').matchAll(/\bvia\s+([a-z]{3})\b/gi)]
-    .map((match) => match[1].toUpperCase())
-    .filter((code) => state.airports[code]);
+  const remark = String(flight?.remark || '');
+  const viaCodes = [...remark.matchAll(/\b[a-z]{3}\b/gi)].filter((match) => {
+    const code = match[0].toUpperCase();
+    if (!state.airports[code]) return false;
+    const before = remark.slice(0, match.index);
+    const after = remark.slice(match.index + match[0].length);
+    return /\bvia\s*$/i.test(before) || /(?:\band\b|&)\s*$/i.test(before) || /^\s*(?:\band\b|&)/i.test(after);
+  }).map((match) => match[0].toUpperCase());
   return [origin, ...viaCodes, destination].filter((code, index, codes) => code && code !== codes[index - 1]);
 }
 
