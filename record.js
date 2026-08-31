@@ -186,6 +186,11 @@ function syncAirportLabels() {
   updateAirportField('origin', false); updateAirportField('destination', false);
 }
 
+function syncEditorBackdrop() {
+  $('#editor-flight-title').textContent = $('[name="registration"]').value.trim().toUpperCase();
+  $('#editor-flight-aircraft').textContent = $('[name="aircraftType"]').value.trim().toUpperCase();
+}
+
 function formFlight() {
   const data = Object.fromEntries(new FormData($('#flight-form')).entries());
   data.tags = data.tags || '';
@@ -202,6 +207,7 @@ function setFormFlight(flight) {
     element.value = value ?? '';
   });
   syncAirportLabels();
+  syncEditorBackdrop();
 }
 
 function resetForm() {
@@ -214,6 +220,7 @@ function resetForm() {
   $('#cancel-edit').hidden = true;
   $('#form-message').textContent = '';
   syncAirportLabels();
+  syncEditorBackdrop();
   $('#flight-date').focus();
 }
 
@@ -601,15 +608,16 @@ function bindEvents() {
       if (code) input.value = code;
       updateAirportField(kind, false);
     }, 120));
-    suggestions.addEventListener('mousedown', (event) => {
+    suggestions.addEventListener('pointerdown', (event) => {
       const button = event.target.closest('[data-airport-code]'); if (!button) return;
-      event.preventDefault(); input.value = button.dataset.airportCode; updateAirportField(kind, false);
+      event.preventDefault(); event.stopPropagation(); input.value = button.dataset.airportCode; updateAirportField(kind, false);
     });
   });
   ['#flight-date','[name="departureTime"]','[name="arrivalTime"]'].forEach((selector) => $(selector).addEventListener('blur', (event) => {
     const normalized = selector === '#flight-date' ? normalizeDate(event.target.value) : normalizeTime(event.target.value);
     if (normalized) event.target.value = normalized;
   }));
+  ['[name="aircraftType"]','[name="registration"]'].forEach((selector) => $(selector).addEventListener('input', syncEditorBackdrop));
   $('#record-list').addEventListener('click', (event) => {
     const edit = event.target.closest('[data-edit-record]'); const remove = event.target.closest('[data-delete-record]');
     if (edit) {
