@@ -162,4 +162,16 @@ html,body{width:100%!important;height:100%!important;min-width:1080px!important;
 .floating-entry .editor-footer .registration-editor{justify-content:stretch}
 .floating-entry .editor-footer .registration-editor span,.floating-entry .editor-footer .registration-editor input{text-align:right}
 
+/* Final copy alignment: tags are input-only, remarks centered, distance inline. */
+.floating-entry .editor-card-top .tag-editor{grid-template-rows:auto;align-content:end}
+.floating-entry .editor-card-top .tag-editor>span{display:none}
+.floating-entry .editor-card-top .tag-editor input{text-align:center}
+.floating-entry .distance-editor{top:-7px;right:4px;left:4px;display:flex;gap:6px;align-items:baseline;justify-content:center}
+.floating-entry .distance-editor small{font-size:13px;line-height:1;white-space:nowrap}
+.floating-entry .distance-editor input{width:72px;text-align:center}
+.floating-entry .distance-editor input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+.floating-entry .distance-editor input[type="number"]::-webkit-inner-spin-button,.floating-entry .distance-editor input[type="number"]::-webkit-outer-spin-button{margin:0;-webkit-appearance:none}
+.floating-entry .editor-footer .remark-editor{justify-items:center;text-align:center}
+.floating-entry .editor-footer .remark-editor span,.floating-entry .editor-footer .remark-editor input{width:100%;text-align:center}
+
 .toolbar-title-link,.toolbar-title-link:visited,.toolbar-title-link:hover,.toolbar-title-link:focus,.toolbar-title-link:focus-visible{color:inherit;text-decoration:none;outline:0}

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#08090a" media="(prefers-color-scheme:dark)">
   <link rel="icon" href="./assets/SC.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./shared/shell.css?v=20260830-original-card">
-  <link rel="stylesheet" href="./record.css?v=20260831-editor-flight-card-6">
+  <link rel="stylesheet" href="./record.css?v=20260831-editor-flight-card-8">
   <title>Flight Canvas · 数据录入</title>
 </head>
 <body>
@@ -45,17 +45,17 @@
         <div class="editor-flight-aircraft" id="editor-flight-aircraft" aria-hidden="true"></div>
         <div class="editor-card-top">
           <label class="card-input number-input"><span>航班号 *</span><input id="flight-number" name="flightNumber" type="text" maxlength="12" placeholder="HU7603" autocomplete="off" required></label>
-          <label class="card-input tag-editor"><span>标签</span><input name="tags" type="text" maxlength="100" placeholder="旅行, HNA666A"></label>
-          <label class="card-input date-input"><span>日期 *</span><input id="flight-date" name="date" type="text" inputmode="numeric" placeholder="2026.08.01" autocomplete="off" required></label>
+          <label class="card-input tag-editor"><span>标签</span><input name="tags" type="text" maxlength="100" placeholder="旅行; 公务; 早班; 海航随心飞"></label>
+          <label class="card-input date-input"><span>* 日期</span><input id="flight-date" name="date" type="text" inputmode="numeric" placeholder="2026.08.01" autocomplete="off" required></label>
         </div>
         <div class="flight-card-flow editor-flight-flow">
-          <label class="airport-editor"><span>出发机场 *</span><input id="origin-iata" name="originIata" type="text" maxlength="20" placeholder="PEK" autocomplete="off" required><small id="origin-name">北京/首都</small><input class="time-editor" name="departureTime" type="text" inputmode="numeric" maxlength="5" placeholder="23:59" aria-label="起飞时间"><div class="airport-suggestions" id="origin-suggestions"></div></label>
-          <div class="flight-card-arrow editor-arrow"><label class="distance-editor"><small>里程 km</small><input name="distanceKm" type="number" min="0" max="30000" step="1" placeholder="1178"></label><span></span></div>
-          <label class="airport-editor airport-editor-right"><span>到达机场 *</span><input id="destination-iata" name="destinationIata" type="text" maxlength="20" placeholder="SHA" autocomplete="off" required><small id="destination-name">上海/虹桥</small><input class="time-editor" name="arrivalTime" type="text" inputmode="numeric" maxlength="5" placeholder="08.25" aria-label="到达时间"><div class="airport-suggestions" id="destination-suggestions"></div></label>
+          <label class="airport-editor"><span>出发机场 *</span><input id="origin-iata" name="originIata" type="text" maxlength="20" placeholder="PEK" autocomplete="off" required><small id="origin-name">北京/首都</small><input class="time-editor" name="departureTime" type="text" inputmode="numeric" maxlength="5" placeholder="10:20" aria-label="起飞时间"><div class="airport-suggestions" id="origin-suggestions"></div></label>
+          <div class="flight-card-arrow editor-arrow"><label class="distance-editor"><small>距离</small><input name="distanceKm" type="text" inputmode="numeric" maxlength="5" placeholder="_____"><small>km</small></label><span></span></div>
+          <label class="airport-editor airport-editor-right"><span>* 到达机场</span><input id="destination-iata" name="destinationIata" type="text" maxlength="20" placeholder="SHA" autocomplete="off" required><small id="destination-name">上海/虹桥</small><input class="time-editor" name="arrivalTime" type="text" inputmode="numeric" maxlength="5" placeholder="23:55" aria-label="到达时间"><div class="airport-suggestions" id="destination-suggestions"></div></label>
         </div>
         <div class="flight-card-footer editor-footer">
           <label><span>机型</span><input name="aircraftType" type="text" maxlength="24" placeholder="A333"></label>
-          <label class="remark-editor"><span>备注</span><input name="remark" type="text" maxlength="160" placeholder="座位、同行人或值得记住的事"></label>
+          <label class="remark-editor"><span>备注</span><input name="remark" type="text" maxlength="160" placeholder="星空联盟彩绘; via HAK; 共享航班"></label>
           <label class="registration-editor"><span>注册号</span><input name="registration" type="text" maxlength="24" placeholder="B-1097"></label>
         </div>
         <div class="editor-bottom"><div class="form-message" id="form-message" role="alert"></div></div>
@@ -70,6 +70,6 @@
     </section>
   </main>
   <div class="toast" id="toast" role="status"></div>
-  <script type="module" src="./record.js?v=20260831-editor-flight-card-6"></script>
+  <script type="module" src="./record.js?v=20260831-editor-flight-card-8"></script>
 </body>
 </html>
