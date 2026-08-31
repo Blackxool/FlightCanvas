@@ -76,3 +76,5 @@ html,body{width:100%!important;height:100%!important;min-width:1080px!important;
 .template-download{--toolbar-action-color:#16856d!important}.toolbar-file{--toolbar-action-color:#1677c8!important}.toolbar-clear{--toolbar-action-color:#d9363e!important}
 
 .toolbar-left .toolbar-action{gap:10px;padding:0 20px 0 16px!important}.toolbar-left .toolbar-glyph{display:grid;width:16px;height:100%;flex:0 0 16px;place-items:center;color:#fff;font-size:24px;font-style:normal;font-weight:300;line-height:1}.toolbar-left .toolbar-action strong{font-size:13px!important;line-height:1.08}.toolbar-left .toolbar-action strong small{font-size:10px!important}
+
+.toolbar-title{color:var(--text);text-decoration:none}.toolbar-title:visited{color:var(--text)}.toolbar-title:hover,.toolbar-title:focus-visible{color:var(--text);text-decoration:none;outline:0;opacity:.72}
