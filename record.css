@@ -68,3 +68,9 @@ html,body{width:100%!important;height:100%!important;min-width:1080px!important;
 .floating-entry .flight-editor-card{z-index:2}
 .floating-entry .save-flight-button,
 .floating-entry .editor-close{right:0!important;z-index:1;clip-path:none!important}
+
+/* The three data actions are direct colour controls: icon glyphs live in the copy, not in a second nested surface. */
+.toolbar-action{justify-content:center;padding:0 15px!important;color:#fff!important;border:0!important;background:var(--toolbar-action-color)!important;box-shadow:inset 0 1px rgba(255,255,255,.16),0 5px 12px rgba(0,0,0,.16)}
+.toolbar-action strong,.toolbar-action strong small,.toolbar-clear strong,.toolbar-clear strong small{color:#fff!important;font-weight:800!important}
+.toolbar-action strong small{font-weight:700!important}
+.template-download{--toolbar-action-color:#16856d!important}.toolbar-file{--toolbar-action-color:#1677c8!important}.toolbar-clear{--toolbar-action-color:#d9363e!important}
