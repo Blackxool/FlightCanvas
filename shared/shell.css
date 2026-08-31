@@ -684,7 +684,7 @@ body.calque-background-editing .calque-align-control { display:none; }
   opacity:0; pointer-events:none;
   transition:opacity 0.3s ease 0.1s,transform 0.3s ease 0.1s; transform:translateY(4px);
 }
-.custom-attribution-float .inline-disclaimer-popup p { margin:0; font-size:inherit; line-height:inherit; }
+.custom-attribution-float .inline-disclaimer-popup p { margin:0; font-size:inherit; line-height:inherit; text-indent:2em; }
 .inline-disclaimer-wrapper:hover .inline-disclaimer-popup,.inline-disclaimer-wrapper:focus .inline-disclaimer-popup,.inline-disclaimer-popup:hover { opacity:1; transform:translateY(0); pointer-events:auto; transition-delay:0s; }
 .github-mode-logo {width:12px; height:12px; vertical-align:text-bottom; opacity:.82; transition:filter .2s ease,opacity .2s ease; }
 .github-project-link:hover .github-mode-logo { opacity:1; }
