@@ -1163,10 +1163,19 @@ function heatmapAirportData(flights, locationMode = 'airport') {
   }));
 }
 
+function routeAirportCodes(flight) {
+  const origin = String(flight?.originIata || '').trim().toUpperCase();
+  const destination = String(flight?.destinationIata || '').trim().toUpperCase();
+  const viaCodes = [...String(flight?.remark || '').matchAll(/\bvia\s+([a-z]{3})\b/gi)]
+    .map((match) => match[1].toUpperCase())
+    .filter((code) => state.airports[code]);
+  return [origin, ...viaCodes, destination].filter((code, index, codes) => code && code !== codes[index - 1]);
+}
+
 function routeAirportCounts(flights) {
   const counts = new Map();
   flights.forEach((flight) => {
-    [flight.originIata, flight.destinationIata].filter(Boolean).forEach((code) => counts.set(code, (counts.get(code) || 0) + 1));
+    routeAirportCodes(flight).forEach((code) => counts.set(code, (counts.get(code) || 0) + 1));
   });
   return counts;
 }
@@ -1310,19 +1319,26 @@ function initializeRouteMaps() {
     const points = [];
     const airports = new Map();
     flights.forEach((flight) => {
-      const origin = airportFor(flight.originIata); const destination = airportFor(flight.destinationIata);
-      if (!origin.latitude || !origin.longitude || !destination.latitude || !destination.longitude) return;
-      const from = [origin.latitude, origin.longitude]; const to = [destination.latitude, destination.longitude];
       const color = widget.settings?.routeColor || tagFor(flight.primaryTagId)?.color || state.canvas.accent;
-      const pointsForRoute = calculateArcPoints(from, to);
-      for (let index = 0; index < pointsForRoute.length - 1; index++) {
-        const opacity = .98 - index / (pointsForRoute.length - 1) * .82;
-        window.L.polyline([pointsForRoute[index], pointsForRoute[index + 1]], { color, weight: 3, opacity, lineCap: 'butt', lineJoin: 'round', interactive: false }).addTo(map);
+      const routeCodes = routeAirportCodes(flight);
+      routeCodes.forEach((code) => {
+        const airport = airportFor(code);
+        const point = [Number(airport.latitude), Number(airport.longitude)];
+        if (!point.every(Number.isFinite) || !point[0] || !point[1]) return;
+        points.push(point);
+        airports.set(code, { point, city: airport.city });
+      });
+      for (let segment = 0; segment < routeCodes.length - 1; segment++) {
+        const fromAirport = airportFor(routeCodes[segment]); const toAirport = airportFor(routeCodes[segment + 1]);
+        const from = [Number(fromAirport.latitude), Number(fromAirport.longitude)]; const to = [Number(toAirport.latitude), Number(toAirport.longitude)];
+        if (![...from, ...to].every(Number.isFinite) || !from[0] || !from[1] || !to[0] || !to[1]) continue;
+        const pointsForRoute = calculateArcPoints(from, to);
+        for (let index = 0; index < pointsForRoute.length - 1; index++) {
+          const opacity = .98 - index / (pointsForRoute.length - 1) * .82;
+          window.L.polyline([pointsForRoute[index], pointsForRoute[index + 1]], { color, weight: 3, opacity, lineCap: 'butt', lineJoin: 'round', interactive: false }).addTo(map);
+        }
+        if (window.L.polylineDecorator) window.L.polylineDecorator(pointsForRoute, { patterns: [{ offset: '56%', repeat: 0, symbol: window.L.Symbol.arrowHead({ pixelSize: 6, headAngle: 75, polygon: false, pathOptions: { color: isDark ? '#ffffff' : '#222222', weight: .85, opacity: 1, interactive: false } }) }] }).addTo(map);
       }
-      if (window.L.polylineDecorator) window.L.polylineDecorator(pointsForRoute, { patterns: [{ offset: '56%', repeat: 0, symbol: window.L.Symbol.arrowHead({ pixelSize: 6, headAngle: 75, polygon: false, pathOptions: { color: isDark ? '#ffffff' : '#222222', weight: .85, opacity: 1, interactive: false } }) }] }).addTo(map);
-      points.push(from, to);
-      airports.set(flight.originIata, { point: from, city: origin.city });
-      airports.set(flight.destinationIata, { point: to, city: destination.city });
     });
     const airportVisibility = ['none', 'partial', 'all'].includes(widget.settings?.airportVisibility) ? widget.settings.airportVisibility : 'all';
     const airportLabelMode = widget.settings?.airportLabelMode || 'both';
@@ -1406,9 +1422,13 @@ function buildRouteHighlightMetadata(map, flights, routeInput) {
   if (!map) return null;
   const size = map.getSize();
   const routes = highlightedRouteFlights(flights, routeInput).map((flight) => {
-    const origin = airportFor(flight.originIata);
-    const destination = airportFor(flight.destinationIata);
-    const points = calculateArcPoints([Number(origin.latitude), Number(origin.longitude)], [Number(destination.latitude), Number(destination.longitude)])
+    const routeCodes = routeAirportCodes(flight);
+    const routePoints = routeCodes.slice(0, -1).flatMap((code, index) => {
+      const origin = airportFor(code); const destination = airportFor(routeCodes[index + 1]);
+      const segment = calculateArcPoints([Number(origin.latitude), Number(origin.longitude)], [Number(destination.latitude), Number(destination.longitude)]);
+      return index ? segment.slice(1) : segment;
+    });
+    const points = routePoints
       .map((point) => map.latLngToContainerPoint(point))
       .map((point) => [Number(point.x.toFixed(2)), Number(point.y.toFixed(2))]);
     const route = `${String(flight.originIata || '').toUpperCase()}-${String(flight.destinationIata || '').toUpperCase()}`;
