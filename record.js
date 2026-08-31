@@ -544,18 +544,9 @@ function scrollSnapPoints() {
 }
 
 function bindDiscreteScroll() {
-  let locked = false; let settleTimer = null; let programmatic = false;
+  let locked = false; let programmatic = false;
   const scroller = $('#record-list');
-  const settle = () => {
-    if (programmatic) return;
-    requestAnimationFrame(() => requestAnimationFrame(syncEditorHoleToViewport));
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => {
-      const points=scrollSnapPoints(); const nearest=points.reduce((best,point)=>Math.abs(point-scroller.scrollTop)<Math.abs(best-scroller.scrollTop)?point:best,points[0]||0);
-      if (Math.abs(nearest-scroller.scrollTop)>1) { programmatic=true; scroller.scrollTo({top:nearest,behavior:'auto'}); requestAnimationFrame(()=>requestAnimationFrame(()=>{programmatic=false;syncEditorHoleToViewport();})); }
-    },90);
-  };
-  scroller.addEventListener('scroll', settle, { passive:true });
+  scroller.addEventListener('scroll', () => { if (!programmatic) syncEditorHoleToViewport(); }, { passive:true });
   window.addEventListener('wheel', (event) => {
     if (event.ctrlKey || Math.abs(event.deltaY) < 3 || event.target.closest('#filter-drawer')) return;
     event.preventDefault();
@@ -566,10 +557,10 @@ function bindDiscreteScroll() {
     locked = true;
     programmatic = true;
     scroller.scrollTo({ top:next, behavior:'auto' });
+    syncEditorHoleToViewport();
+    programmatic = false;
     setTimeout(() => {
       locked = false;
-      programmatic = false;
-      requestAnimationFrame(() => requestAnimationFrame(syncEditorHoleToViewport));
     }, 140);
   }, { passive:false });
 }
