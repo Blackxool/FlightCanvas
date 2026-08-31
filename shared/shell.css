@@ -677,10 +677,10 @@ body.calque-background-editing .calque-align-control { display:none; }
 .inline-disclaimer-popup {
   position:absolute; right:0; bottom:calc(100% + 10px);
   width:100%; max-width:none; height:auto; box-sizing:border-box;
-  padding:14px 18px; color:var(--disclaimer-color,#111); border:1px solid var(--canvas-overlay-popup-border); border-radius:18px;
+  padding:2px; color:var(--disclaimer-color,#111); border:1px solid var(--canvas-overlay-popup-border); border-radius:18px;
   background:var(--canvas-overlay-popup-bg); box-shadow:0 12px 32px rgba(0,0,0,.15);
   backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
-  font-size:10px; font-weight:400; line-height:1.6; text-align:left; text-shadow:none;
+  font-size:8px; font-weight:400; line-height:1.4; text-align:left; text-shadow:none;
   opacity:0; pointer-events:none;
   transition:opacity 0.3s ease 0.1s,transform 0.3s ease 0.1s; transform:translateY(4px);
 }
