@@ -638,6 +638,7 @@ function airlineCode(flight) { return String(flight.flightNumber || '').trim().s
 function aggregateByAirlineCode(flights) {
   return Object.values(flights.reduce((result, flight) => {
     const name = airlineCode(flight);
+    if (!isKnownRankingValue(name)) return result;
     result[name] ??= { name, count: 0, distance: 0 };
     result[name].count += 1; result[name].distance += Number(flight.distanceKm || 0);
     return result;
@@ -652,7 +653,8 @@ function aircraftSize(type) {
 
 function aggregateBy(flights, key) {
   return Object.values(flights.reduce((result, flight) => {
-    const name = flight[key] || '未知';
+    const name = String(flight[key] || '').trim();
+    if (!isKnownRankingValue(name)) return result;
     result[name] ??= { name, count: 0, distance: 0 };
     result[name].count += 1;
     result[name].distance += Number(flight.distanceKm || 0);
@@ -662,13 +664,13 @@ function aggregateBy(flights, key) {
 
 function airportRanking(flights, airportLabelMode = 'both') {
   const counts = {};
-  flights.forEach((flight) => [flight.originIata, flight.destinationIata].filter(Boolean).forEach((code) => { counts[code] ??= { name: formatAirportLabel(code, airportLabelMode), count: 0, distance: 0 }; counts[code].count += 1; counts[code].distance += Number(flight.distanceKm || 0); }));
+  flights.forEach((flight) => [flight.originIata, flight.destinationIata].filter(isKnownRankingValue).forEach((code) => { counts[code] ??= { name: formatAirportLabel(code, airportLabelMode), count: 0, distance: 0 }; counts[code].count += 1; counts[code].distance += Number(flight.distanceKm || 0); }));
   return Object.values(counts).sort((a, b) => b.count - a.count || b.distance - a.distance);
 }
 
 function routeRanking(flights, airportLabelMode = 'both') {
   const counts = {};
-  flights.forEach((flight) => { const [first, second] = [flight.originIata, flight.destinationIata].sort(); const key = `${first} - ${second}`; counts[key] ??= { name: `${formatAirportLabel(first, airportLabelMode)} ↔ ${formatAirportLabel(second, airportLabelMode)}`, count: 0, distance: 0 }; counts[key].count += 1; counts[key].distance += Number(flight.distanceKm || 0); });
+  flights.forEach((flight) => { if (![flight.originIata, flight.destinationIata].every(isKnownRankingValue)) return; const [first, second] = [flight.originIata, flight.destinationIata].sort(); const key = `${first} - ${second}`; counts[key] ??= { name: `${formatAirportLabel(first, airportLabelMode)} ↔ ${formatAirportLabel(second, airportLabelMode)}`, count: 0, distance: 0 }; counts[key].count += 1; counts[key].distance += Number(flight.distanceKm || 0); });
   return Object.values(counts).sort((a, b) => b.count - a.count || b.distance - a.distance);
 }
 
@@ -733,6 +735,11 @@ function formatSummaryDuration(flights) {
   return (total / 60).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
 }
 
+function isKnownRankingValue(value) {
+  const text = String(value || '').trim();
+  return Boolean(text && text !== '未知' && text !== '---');
+}
+
 function rankingItems(flights, type, airportLabelMode = 'both') {
   if (type === 'airline') return aggregateByAirlineCode(flights);
   if (type === 'aircraft') return aggregateBy(flights, 'aircraftType');
@@ -740,7 +747,7 @@ function rankingItems(flights, type, airportLabelMode = 'both') {
   if (type === 'city') {
     const counts = {};
     flights.forEach((flight) => [flight.originIata, flight.destinationIata].filter(Boolean).forEach((code) => {
-      const city = airportCityName(airportFor(code)); counts[city] ??= { name: city, count: 0, distance: 0 };
+      const city = airportCityName(airportFor(code)); if (!isKnownRankingValue(city)) return; counts[city] ??= { name: city, count: 0, distance: 0 };
       counts[city].count += 1; counts[city].distance += Number(flight.distanceKm || 0);
     }));
     return Object.values(counts).sort((a, b) => b.count - a.count || b.distance - a.distance);
@@ -1569,31 +1576,39 @@ function renderRanking(items, widget) {
   const rankingPadding = layout === 'compact' ? 12 : 18;
   const innerWidth = width * UNIT - 18 - rankingPadding * 2;
   const measure = document.createElement('canvas').getContext('2d');
-  if (measure) measure.font = '760 12px "PingFang SC", "Microsoft YaHei", sans-serif';
-  const lineCost = (item) => {
-    const nameWidth = measure?.measureText(String(item.name)).width || String(item.name).length * 12;
-    if (measure) measure.font = '10px "PingFang SC", "Microsoft YaHei", sans-serif';
-    const valueWidth = measure?.measureText(`${item.count} 次`).width || String(item.count).length * 6 + 12;
-    if (measure) measure.font = '760 12px "PingFang SC", "Microsoft YaHei", sans-serif';
-    return Math.max(1, Math.ceil(nameWidth / Math.max(44, innerWidth - 28 - valueWidth)));
+  const textWidth = (text, size, weight) => {
+    if (!measure) return String(text).length * size;
+    measure.font = `${weight} ${size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    return measure.measureText(String(text)).width;
   };
-  const rowHeight = (lines) => 20 + Math.max(0, lines - 1) * 14.4;
+  const adaptiveDelta = (item, index) => {
+    let delta = [9, 6, 3][index] || 0;
+    const available = Math.max(44, innerWidth - 28);
+    while (delta > 0) {
+      const nameWidth = textWidth(item.name, 12 + delta, 760);
+      const valueWidth = textWidth(`${item.count} 次`, 10 + delta, 400);
+      if (nameWidth + valueWidth <= available) break;
+      delta -= 1;
+    }
+    return delta;
+  };
+  const rowHeight = () => 20;
   const availableHeight = Math.max(20, height * UNIT - 18 - rankingPadding * 2);
   const gap = 10; const omissionHeight = 14;
   const visible = [];
   const contentHeight = (entries, withOmission) => {
-    const blocks = entries.map((entry) => rowHeight(entry.lines));
+    const blocks = entries.map((entry) => rowHeight() + entry.delta);
     if (withOmission) blocks.push(omissionHeight);
     return blocks.reduce((sum, value) => sum + value, 0) + Math.max(0, blocks.length - 1) * gap;
   };
-  for (const item of items) {
-    const entry = { ...item, lines: lineCost(item) };
+  for (const [index, item] of items.entries()) {
+    const entry = { ...item, delta: adaptiveDelta(item, index) };
     const trial = [...visible, entry];
     if (contentHeight(trial, trial.length < items.length) > availableHeight) break;
     visible.push(entry);
   }
   const omitted = visible.length < items.length;
-  const rows = visible.map((item, index) => `<div class="rank-row" style="--rank-row-height:${rowHeight(item.lines)}px"><span class="rank-index">${String(index + 1).padStart(2, '0')}</span><strong class="rank-name">${escapeHtml(item.name)}</strong><span class="rank-value">${item.count} 次</span><span class="rank-bar"><i style="width:${(item.count / max) * 100}%"></i></span></div>`).join('');
+  const rows = visible.map((item, index) => `<div class="rank-row" style="--rank-step:${item.delta}px;--rank-row-height:${rowHeight()}px"><span class="rank-index">${String(index + 1).padStart(2, '0')}</span><strong class="rank-name">${escapeHtml(item.name)}</strong><span class="rank-value">${item.count} 次</span><span class="rank-bar"><i style="width:${(item.count / max) * 100}%"></i></span></div>`).join('');
   return `<div class="ranking-widget" data-card-layout="${layout}">${rows}${omitted ? '<div class="rank-row rank-row-more" aria-label="还有更多排名">...</div>' : ''}</div>`;
 }
 
