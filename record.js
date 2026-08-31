@@ -300,15 +300,21 @@ function airlineCode(flight) {
   return String(flight.flightNumber || flight.airlineName || '').trim().toUpperCase().match(/^[A-Z0-9]{2,3}/)?.[0] || '';
 }
 
+function filterTerms(value) {
+  return String(value || '').split(/[,，]/).map((term) => term.trim().toUpperCase()).filter(Boolean);
+}
+
 function filteredFlights() {
   const filters = state.filters;
+  const airlines = filterTerms(filters.airline);
+  const aircraft = filterTerms(filters.aircraft);
   return state.flights.filter((flight) => {
     if (filters.dateFrom && flight.date < filters.dateFrom) return false;
     if (filters.dateTo && flight.date > filters.dateTo) return false;
-    if (filters.airline && !airlineCode(flight).includes(filters.airline)) return false;
+    if (airlines.length && !airlines.some((term) => airlineCode(flight).includes(term))) return false;
     if (filters.timeFrom && (!flight.departureTime || flight.departureTime < filters.timeFrom)) return false;
     if (filters.timeTo && (!flight.departureTime || flight.departureTime > filters.timeTo)) return false;
-    if (filters.aircraft && !String(flight.aircraftType || '').toUpperCase().includes(filters.aircraft)) return false;
+    if (aircraft.length && !aircraft.some((term) => String(flight.aircraftType || '').toUpperCase().includes(term))) return false;
     return true;
   });
 }
