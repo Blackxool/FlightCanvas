@@ -750,20 +750,28 @@ function applyAdaptiveAirportNameplateShape(marker) {
   const lines = [...tooltip.querySelectorAll('.airport-nameplate-line')];
   if (lines.length < 2) return;
   const lineWidths = lines.slice(0, 2).map((line) => Math.max(1, line.getBoundingClientRect().width));
-  const horizontalPadding = 18; const width = Math.ceil(Math.max(...lineWidths) + horizontalPadding * 2); const height = Math.ceil(tooltip.getBoundingClientRect().height);
+  const horizontalPadding = 7; const width = Math.ceil(Math.max(...lineWidths) + horizontalPadding * 2); const height = Math.ceil(tooltip.getBoundingClientRect().height);
   const topWidth = Math.min(width, lineWidths[0] + horizontalPadding * 2); const bottomWidth = Math.min(width, lineWidths[1] + horizontalPadding * 2);
   const points = [
     { x: (width - topWidth) / 2, y: 0 }, { x: (width + topWidth) / 2, y: 0 },
     { x: (width + bottomWidth) / 2, y: height }, { x: (width - bottomWidth) / 2, y: height },
   ];
   const path = roundedPolygonPath(points, 9);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path fill="white" d="${path}"/></svg>`;
-  const mask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  const computed = getComputedStyle(tooltip);
+  const fill = computed.backgroundColor || 'rgba(255,255,255,.82)';
+  const stroke = tooltip.closest('.route-map-dark') ? '#f5f5f7' : '#202124';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path fill="${fill}" stroke="${stroke}" stroke-width="1.5" vector-effect="non-scaling-stroke" d="${path}"/></svg>`;
+  const background = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   tooltip.style.width = `${width}px`;
-  tooltip.style.webkitMask = `${mask} center / 100% 100% no-repeat`;
-  tooltip.style.mask = `${mask} center / 100% 100% no-repeat`;
+  tooltip.style.backgroundColor = 'transparent';
+  tooltip.style.backgroundImage = background;
+  tooltip.style.backgroundPosition = 'center';
+  tooltip.style.backgroundRepeat = 'no-repeat';
+  tooltip.style.backgroundSize = '100% 100%';
   tooltip.dataset.nameplateTopRatio = String(topWidth / width);
   tooltip.dataset.nameplateBottomRatio = String(bottomWidth / width);
+  tooltip.dataset.nameplateFill = fill;
+  tooltip.dataset.nameplateStroke = stroke;
 }
 
 function parseFlightMinutes(value) {
@@ -2758,7 +2766,7 @@ function drawMapTooltip(context, tooltip, mapBox, canvasScale) {
   const trapezoid = tooltip.classList.contains('airport-nameplate-trapezoid');
   const radius = Math.min(8, box.height / 2);
   if (!heatmapLabel) {
-    context.fillStyle = style.backgroundColor || 'rgba(255,255,255,.86)';
+    context.fillStyle = tooltip.dataset.nameplateFill || style.backgroundColor || 'rgba(255,255,255,.86)';
     context.beginPath();
     if (trapezoid) {
       const topWidth = box.width * Math.max(0, Math.min(1, Number(tooltip.dataset.nameplateTopRatio) || 1));
@@ -2777,6 +2785,11 @@ function drawMapTooltip(context, tooltip, mapBox, canvasScale) {
       context.closePath();
     } else context.roundRect(box.x, box.y, box.width, box.height, radius);
     context.fill();
+    if (selfNameplate) {
+      context.strokeStyle = tooltip.dataset.nameplateStroke || (tooltip.closest('.route-map-dark') ? '#f5f5f7' : '#202124');
+      context.lineWidth = 1.5 / canvasScale;
+      context.stroke();
+    }
   }
   context.fillStyle = style.color;
   context.textBaseline = 'middle';
