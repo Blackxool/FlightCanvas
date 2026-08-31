@@ -680,7 +680,7 @@ body.calque-background-editing .calque-align-control { display:none; }
   padding:2px; color:var(--disclaimer-color,#111); border:0; border-radius:8px;
   background:var(--canvas-overlay-popup-bg); box-shadow:0 12px 32px rgba(0,0,0,.15);
   backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
-  font-size:5px; font-weight:400; line-height:1.3; text-align:justify; text-align-last:left; text-shadow:none;
+  font-size:6px; font-weight:400; line-height:1.3; text-align:justify; text-align-last:left; text-shadow:none;
   opacity:0; pointer-events:none;
   transition:opacity 0.3s ease 0.1s,transform 0.3s ease 0.1s; transform:translateY(4px);
 }
