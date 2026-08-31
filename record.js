@@ -243,6 +243,13 @@ function filteredFlights() {
   });
 }
 
+function compareFlightsChronologically(left, right) {
+  return String(left.date).localeCompare(String(right.date))
+    || String(left.departureTime).localeCompare(String(right.departureTime))
+    || String(left.arrivalTime).localeCompare(String(right.arrivalTime))
+    || String(left.flightNumber).localeCompare(String(right.flightNumber));
+}
+
 function recordCardMarkup(flight) {
   const title = flight.registration || '';
   const distance = `${Math.round(Number(flight.distanceKm || 0)).toLocaleString('zh-CN')} km`;
@@ -257,17 +264,20 @@ function updateArchiveViewport() {
 }
 
 function renderRecords() {
-  const visible = filteredFlights().sort((left, right) => String(right.date).localeCompare(String(left.date)) || String(right.departureTime).localeCompare(String(left.departureTime)));
+  const visible = filteredFlights().sort(compareFlightsChronologically);
   $('#record-count').textContent = state.flights.length;
   const years = new Map();
   visible.forEach((flight) => { const year = flight.date?.slice(0,4) || '日期未知'; if (!years.has(year)) years.set(year, []); years.get(year).push(flight); });
   const yearEntries = [...years];
-  $('#record-list').innerHTML = yearEntries.map(([year, flights], index) => {
-    const previousYear = /^\d{4}$/.test(year) ? String(Number(year) - 1) : '';
-    return `<section class="year-group" data-year="${escapeHtml(year)}"><div class="year-card-row"><div class="year-marker" aria-label="${escapeHtml(year)} 年，共 ${flights.length} 条航班"><span class="year-marker-previous" aria-hidden="true">⇱ ${escapeHtml(previousYear)}</span><strong>${escapeHtml(year)}</strong><span class="year-marker-current" aria-hidden="true">⇲</span><small>${flights.length} FLIGHTS</small></div>${flights.map(recordCardMarkup).join('')}${index === yearEntries.length - 1 ? '<div class="grid-tail-spacer" aria-hidden="true"></div>' : ''}</div></section>`;
+  const timelineMarkup = yearEntries.map(([year, flights], index) => {
+    const previousYear = index > 0 ? yearEntries[index - 1][0] : '';
+    const previousMarker = previousYear ? `<span class="year-marker-previous" aria-hidden="true">⇱ ${escapeHtml(previousYear)}</span>` : '';
+    return `<div class="year-marker" data-year="${escapeHtml(year)}" aria-label="${escapeHtml(year)} 年，共 ${flights.length} 条航班">${previousMarker}<strong>${escapeHtml(year)}</strong><span class="year-marker-current" aria-hidden="true">⇲</span><small>${flights.length} FLIGHTS</small></div>${flights.map(recordCardMarkup).join('')}`;
   }).join('');
+  $('#record-list').innerHTML = timelineMarkup ? `<section class="year-group" data-year="timeline"><div class="year-card-row">${timelineMarkup}<div class="grid-tail-spacer" aria-hidden="true"></div></div></section>` : '';
   updateArchiveViewport();
   mountEditorPlaceholder();
+  requestAnimationFrame(() => requestAnimationFrame(syncEditorHoleToViewport));
   $('#filter-result-count').textContent = `${visible.length} 条符合`;
   $('#empty-state').hidden = Boolean(visible.length);
   if (!visible.length) $('#empty-state').querySelector('strong').textContent = state.flights.length ? '没有匹配记录' : '还没有航班';
@@ -451,18 +461,18 @@ function gridMetrics(row) {
   const style = getComputedStyle(row);
   const tracks = style.gridTemplateColumns.split(' ').filter((track) => Number.parseFloat(track) > 1);
   const cell = Number.parseFloat(tracks[0]) || 320;
+  const rowHeight = Number.parseFloat(style.gridAutoRows) || 160;
   const gap = Number.parseFloat(style.columnGap) || 0;
   const rowGap = Number.parseFloat(style.rowGap) || 0;
   const columns = Math.max(2,tracks.length);
   const offsetX = Math.max(0,(row.clientWidth-columns*cell-Math.max(0,columns-1)*gap)/2);
-  return { cell, gap, rowGap, columns, offsetX };
+  return { cell, rowHeight, gap, rowGap, columns, offsetX };
 }
 
 function maximumEditorRow(row, columns) {
-  const flightCount = row.querySelectorAll('.record-flight-slot').length;
-  const occupiedItems = flightCount + 1;
-  const flightRows = Math.max(1, Math.ceil(occupiedItems / Math.max(1, columns)));
-  return Math.max(0, flightRows - 1);
+  const occupiedItems = row.querySelectorAll('.record-flight-slot,.year-marker').length;
+  const contentRows = Math.max(1, Math.ceil(occupiedItems / Math.max(1, columns)));
+  return contentRows + 1;
 }
 
 function positionFixedEditor(row = null) {
@@ -488,11 +498,8 @@ function positionFixedEditor(row = null) {
 
 function mountEditorPlaceholder() {
   document.querySelector('#editor-grid-placeholder')?.remove();
-  const groups = $$('.year-group');
-  if (!groups.length) { positionFixedEditor(); return; }
-  let group = groups.find((item) => item.dataset.year === state.editorTarget.year) || groups[0];
-  const row = group.querySelector('.year-card-row');
-  state.editorTarget.year = group.dataset.year;
+  const row = $('.year-card-row');
+  if (!row) { positionFixedEditor(); return; }
   const placeholder = document.createElement('div');
   placeholder.id = 'editor-grid-placeholder'; placeholder.className = 'editor-grid-placeholder';
   const { columns } = gridMetrics(row);
@@ -507,22 +514,15 @@ function mountEditorPlaceholder() {
 
 function syncEditorHoleToViewport() {
   const panel = $('#floating-entry');
-  const groups = $$('.year-group');
-  if (!groups.length) return;
+  const row = $('.year-card-row');
+  if (!row) return;
   const panelBox = panel.getBoundingClientRect();
-  const centerY = panelBox.top + panelBox.height / 2;
   const visualHoleTop = panelBox.top - 9;
-  let group = groups.find((item) => { const box=item.querySelector('.year-card-row').getBoundingClientRect(); return centerY >= box.top && centerY <= box.bottom; });
-  if (!group) group = groups.sort((left,right) => {
-    const a=left.querySelector('.year-card-row').getBoundingClientRect(),b=right.querySelector('.year-card-row').getBoundingClientRect();
-    return Math.abs((a.top+a.bottom)/2-centerY)-Math.abs((b.top+b.bottom)/2-centerY);
-  })[0];
-  const row = group.querySelector('.year-card-row');
   const box = row.getBoundingClientRect();
-  const { cell, rowGap, columns } = gridMetrics(row);
+  const { rowHeight, rowGap, columns } = gridMetrics(row);
   const next = {
-    year:group.dataset.year,
-    row:Math.max(0,Math.min(maximumEditorRow(row, columns),Math.round((visualHoleTop-box.top)/(cell+rowGap))))
+    year:'timeline',
+    row:Math.max(0,Math.min(maximumEditorRow(row, columns),Math.round((visualHoleTop-box.top)/(rowHeight+rowGap))))
   };
   if (next.year === state.editorTarget.year && next.row === state.editorTarget.row) return;
   state.editorTarget = next;
@@ -564,15 +564,13 @@ function bindDiscreteScroll() {
     const next = direction > 0 ? points.find((point) => point > current + 2) : [...points].reverse().find((point) => point < current - 2);
     if (next == null) return;
     locked = true;
-    const activeRow = document.querySelector(`.year-group[data-year="${CSS.escape(state.editorTarget.year)}"] .year-card-row`) || $('.year-card-row');
-    if (activeRow) {
-      const { columns } = gridMetrics(activeRow);
-      state.editorTarget.row = Math.max(0,Math.min(maximumEditorRow(activeRow,columns),Number(state.editorTarget.row||0)+direction));
-      mountEditorPlaceholder();
-    }
     programmatic = true;
     scroller.scrollTo({ top:next, behavior:'auto' });
-    setTimeout(() => { locked = false; programmatic = false; }, 140);
+    setTimeout(() => {
+      locked = false;
+      programmatic = false;
+      requestAnimationFrame(() => requestAnimationFrame(syncEditorHoleToViewport));
+    }, 140);
   }, { passive:false });
 }
 
