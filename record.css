@@ -243,4 +243,16 @@ html,body{width:100%!important;height:100%!important;min-width:1080px!important;
 .toolbar-left .toolbar-action>.toolbar-action-core{position:absolute!important;top:14px!important;left:0;display:flex!important;width:100%!important;height:28px!important;min-width:0!important;padding:0 10px!important}
 .toolbar-left .toolbar-clear>.toolbar-clear-core{width:32px!important;padding:0!important}
 
+/* Final toolbar hierarchy: primary surface above, larger secondary copy below. */
+.toolbar-left .toolbar-action{display:grid!important;width:max-content!important;min-width:0!important;height:52px!important;grid-template-rows:31px 21px;justify-items:center;align-items:start}
+.toolbar-left .toolbar-action>.toolbar-action-core{position:relative!important;top:2px!important;left:auto;display:flex!important;width:max-content!important;height:28px!important;padding:0 13px!important;background:color-mix(in srgb,var(--toolbar-soft-color) 64%,transparent)!important;box-shadow:inset 0 1px rgba(255,255,255,.2),0 4px 10px color-mix(in srgb,var(--toolbar-soft-color) 14%,transparent)}
+.toolbar-left .toolbar-action strong{font-size:11px!important}
+.toolbar-left .toolbar-kicker{position:relative;z-index:0;top:-14px;right:auto;left:auto;display:block;overflow:visible;color:color-mix(in srgb,var(--toolbar-soft-color) 58%,var(--muted));font-size:11px;font-weight:760;line-height:18px;white-space:nowrap}
+.toolbar-left .template-download{--toolbar-soft-color:#16856d!important}.toolbar-left .toolbar-file{--toolbar-soft-color:#2678b8!important}.toolbar-left .toolbar-export{--toolbar-soft-color:#8062b7!important}.toolbar-left .toolbar-clear{--toolbar-soft-color:#d45258!important}
+.toolbar-left .template-download,.toolbar-left .toolbar-file,.toolbar-left .toolbar-export,.toolbar-left .toolbar-clear{width:max-content!important}
+.toolbar-left .toolbar-clear>.toolbar-clear-core{width:32px!important;padding:0!important}.toolbar-left .toolbar-clear .toolbar-kicker{right:auto;left:auto;color:color-mix(in srgb,#d45258 62%,var(--muted))}
+.record-toolbar .transfer-copy{position:absolute;z-index:3;top:0;left:50%;color:var(--muted);font-size:10px;font-weight:760;line-height:1;white-space:nowrap;transform:translateX(-50%)}
+.record-toolbar .transfer-button img{z-index:2;top:10px}
+.record-toolbar .transfer-surface{z-index:1;top:24px;height:24px;padding:0}
+
 .toolbar-title-link,.toolbar-title-link:visited,.toolbar-title-link:hover,.toolbar-title-link:focus,.toolbar-title-link:focus-visible{color:inherit;text-decoration:none;outline:0}

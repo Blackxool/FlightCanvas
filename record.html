@@ -7,21 +7,21 @@
   <meta name="theme-color" content="#08090a" media="(prefers-color-scheme:dark)">
   <link rel="icon" href="./assets/SC.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./shared/shell.css?v=20260830-original-card">
-  <link rel="stylesheet" href="./record.css?v=20260831-toolbar-filter-4">
+  <link rel="stylesheet" href="./record.css?v=20260831-toolbar-filter-6">
   <title>Flight Canvas · 数据录入</title>
 </head>
 <body>
   <header class="record-toolbar">
     <div class="toolbar-left">
-      <a class="toolbar-action template-download" href="./assets/flighttable_.xlsx" download="flighttable.xlsx"><small class="toolbar-kicker">希望本地录入？</small><span class="toolbar-action-core"><i class="toolbar-glyph" aria-hidden="true">↓</i><strong>下载表格模板</strong></span></a>
-      <label class="toolbar-action toolbar-file" id="file-drop" for="existing-file"><input id="existing-file" type="file" accept=".csv,.xlsx,.json,.flightcanvas" hidden><small class="toolbar-kicker">导入本地数据</small><span class="toolbar-action-core"><i class="toolbar-glyph" aria-hidden="true">＋</i><strong>补充 / 检查</strong></span></label>
-      <button class="toolbar-action toolbar-export" id="export-filtered" type="button"><small class="toolbar-kicker">当前筛选范围</small><span class="toolbar-action-core"><i class="toolbar-glyph" aria-hidden="true">↗</i><strong>导出结果</strong></span></button>
-      <button class="toolbar-action toolbar-clear" id="clear-all" type="button"><small class="toolbar-kicker">清空数据</small><span class="toolbar-action-core toolbar-clear-core"><i class="toolbar-glyph" aria-hidden="true">×</i></span></button>
+      <a class="toolbar-action template-download" href="./assets/flighttable_.xlsx" download="flighttable.xlsx"><span class="toolbar-action-core"><strong>下载表格模板</strong></span><small class="toolbar-kicker">希望本地录入？</small></a>
+      <label class="toolbar-action toolbar-file" id="file-drop" for="existing-file"><input id="existing-file" type="file" accept=".csv,.xlsx,.json,.flightcanvas" hidden><span class="toolbar-action-core"><strong>上传本地数据</strong></span><small class="toolbar-kicker">希望检查/补充？</small></label>
+      <button class="toolbar-action toolbar-export" id="export-filtered" type="button"><span class="toolbar-action-core"><strong>导出当前数据</strong></span><small class="toolbar-kicker">暂存现有工作</small></button>
+      <button class="toolbar-action toolbar-clear" id="clear-all" type="button"><span class="toolbar-action-core toolbar-clear-core"><i class="toolbar-glyph" aria-hidden="true">×</i></span><small class="toolbar-kicker">清空</small></button>
     </div>
     <div class="toolbar-title-wrap"><div class="toolbar-title"><a class="toolbar-title-link" href="./" aria-label="返回 Flight Canvas 首页">FLIGHT CANVAS</a></div></div>
     <div class="toolbar-right">
-      <button class="transfer-button transfer-sillage" type="button" data-transfer="sillage"><span class="transfer-surface"><span class="transfer-copy">导出数据至</span></span><img src="./assets/sillage-du-ciel.svg" alt="Sillage du Ciel"></button>
-      <button class="transfer-button transfer-calque" type="button" data-transfer="calque"><span class="transfer-surface"><span class="transfer-copy">导出数据至</span></span><img src="./assets/calque-du-ciel.svg" alt="Calque du Ciel"></button>
+      <button class="transfer-button transfer-sillage" type="button" data-transfer="sillage"><span class="transfer-copy">导出数据至</span><span class="transfer-surface"></span><img src="./assets/sillage-du-ciel.svg" alt="Sillage du Ciel"></button>
+      <button class="transfer-button transfer-calque" type="button" data-transfer="calque"><span class="transfer-copy">导出数据至</span><span class="transfer-surface"></span><img src="./assets/calque-du-ciel.svg" alt="Calque du Ciel"></button>
     </div>
   </header>
   <button class="filter-bookmark" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-drawer"><span>筛选</span><i aria-hidden="true"></i></button>
@@ -71,6 +71,6 @@
     </section>
   </main>
   <div class="toast" id="toast" role="status"></div>
-  <script type="module" src="./record.js?v=20260831-toolbar-filter-4"></script>
+  <script type="module" src="./record.js?v=20260831-toolbar-filter-6"></script>
 </body>
 </html>
