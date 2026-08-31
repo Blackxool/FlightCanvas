@@ -6,7 +6,7 @@ const DRAFT_KEY = 'record-draft';
 const REQUIRED_FIELDS = ['date', 'flightNumber', 'originIata', 'destinationIata'];
 const TAG_COLORS = ['#e9573f', '#1677c8', '#16856d', '#d18919', '#8d5fd3', '#db4f8a'];
 
-const state = { flights: [], editingId: null, airports: new Map(), saveTimer: null, filters: { dateFrom:'', dateTo:'', airline:'', timeFrom:'', timeTo:'', aircraft:'' }, editorTarget: { year:'', row:0 } };
+const state = { flights: [], tags: [], selectedTagNames: [], editingId: null, airports: new Map(), saveTimer: null, filters: { dateFrom:'', dateTo:'', airline:'', timeFrom:'', timeTo:'', aircraft:'' }, editorTarget: { year:'', row:0 } };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -91,10 +91,13 @@ function normalizeTime(value) {
   return hour < 24 && minute < 60 ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : '';
 }
 
+function normalizeTagNames(value) {
+  const source = Array.isArray(value) ? value : String(value || '').split(/[|,，;；]/);
+  return [...new Set(source.map(String).map((name) => name.trim()).filter(Boolean))];
+}
+
 function normalizeFlight(flight, index = 0) {
-  const tagNames = Array.isArray(flight.tagNames)
-    ? flight.tagNames.map(String).map((name) => name.trim()).filter(Boolean)
-    : String(flight.tags || '').split(/[|,，]/).map((name) => name.trim()).filter(Boolean);
+  const tagNames = normalizeTagNames(Array.isArray(flight.tagNames) ? flight.tagNames : flight.tags);
   return {
     id: String(flight.id || `record-${Date.now()}-${index}`),
     enabled: flight.enabled !== false,
@@ -130,6 +133,7 @@ function appendFlights(flights) {
     known.add(key);
     flight.id = `record-${Date.now()}-${added}-${Math.random().toString(36).slice(2, 7)}`;
     state.flights.push(flight);
+    ensureTags(flight.tagNames);
     added += 1;
   });
   if (added) { schedulePersist(); renderRecords(); }
@@ -141,7 +145,7 @@ function schedulePersist() {
   clearTimeout(state.saveTimer);
   state.saveTimer = setTimeout(async () => {
     try {
-      await dbPut(DRAFT_KEY, { schemaVersion: 1, updatedAt: new Date().toISOString(), flights: state.flights });
+      await dbPut(DRAFT_KEY, { schemaVersion: 2, updatedAt: new Date().toISOString(), flights: state.flights, tags: state.tags });
       $('#save-state').textContent = '已自动保存';
     } catch {
       $('#save-state').textContent = '本次会话未保存';
@@ -187,14 +191,68 @@ function syncAirportLabels() {
   updateAirportField('origin', false); updateAirportField('destination', false);
 }
 
+function tagForName(name) {
+  return state.tags.find((tag) => tag.name === name);
+}
+
+function ensureTags(tagNames, preferredTags = []) {
+  const preferred = new Map(preferredTags.map((tag) => [String(tag.name || '').trim(), tag]));
+  normalizeTagNames(tagNames).forEach((name) => {
+    if (tagForName(name)) return;
+    const source = preferred.get(name);
+    state.tags.push({ id:String(source?.id || `record-tag-${Date.now()}-${state.tags.length}`), name, color:String(source?.color || TAG_COLORS[state.tags.length % TAG_COLORS.length]) });
+  });
+}
+
+function ensureFlightTags(flights, preferredTags = []) {
+  flights.forEach((flight) => ensureTags(flight.tagNames, preferredTags));
+}
+
 function syncEditorBackdrop() {
   $('#editor-flight-title').textContent = $('[name="registration"]').value.trim().toUpperCase();
   $('#editor-flight-aircraft').textContent = $('[name="aircraftType"]').value.trim().toUpperCase();
 }
 
+function renderTagEditor() {
+  const name = state.selectedTagNames[0] || '';
+  const tag = tagForName(name);
+  const color = tag?.color || TAG_COLORS[state.tags.length % TAG_COLORS.length];
+  $('#record-tag-input').value = name;
+  $('#record-tag-color').value = color;
+  $('#record-tag-color-ring').style.setProperty('--picker-color', color);
+  updateTagSuggestions(false);
+}
+
+function updateTagSuggestions(show = true) {
+  const input = $('#record-tag-input');
+  const query = input.value.trim();
+  const matches = state.tags.filter((tag) => !query || tag.name.toLowerCase().includes(query.toLowerCase()));
+  const exact = tagForName(query);
+  const options = matches.map((tag) => `<button type="button" data-record-tag-option="${escapeHtml(tag.id)}"><i style="--tag-color:${escapeHtml(tag.color)}"></i><span>${escapeHtml(tag.name)}</span></button>`).join('');
+  const create = query && !exact ? `<button class="record-tag-create" type="button" data-record-tag-create="${escapeHtml(query)}"><i style="--tag-color:${escapeHtml($('#record-tag-color').value)}"></i><span>创建“${escapeHtml(query)}”</span></button>` : '';
+  $('#record-tag-suggestions').innerHTML = options + create;
+  $('#record-tag-suggestions').classList.toggle('show', show && Boolean(options || create));
+  if (exact) {
+    $('#record-tag-color').value = exact.color;
+    $('#record-tag-color-ring').style.setProperty('--picker-color', exact.color);
+  }
+}
+
+function commitPrimaryTag() {
+  const name = $('#record-tag-input').value.trim();
+  if (!name) { state.selectedTagNames = []; return ''; }
+  let tag = tagForName(name);
+  if (!tag) {
+    tag = { id:`record-tag-${Date.now()}`, name, color:$('#record-tag-color').value || TAG_COLORS[state.tags.length % TAG_COLORS.length] };
+    state.tags.push(tag);
+  }
+  state.selectedTagNames = [name];
+  return name;
+}
+
 function formFlight() {
   const data = Object.fromEntries(new FormData($('#flight-form')).entries());
-  data.tags = data.tags || '';
+  data.tags = commitPrimaryTag();
   data.originIata = resolveAirportCode(data.originIata);
   data.destinationIata = resolveAirportCode(data.destinationIata);
   return normalizeFlight({ ...data, id: state.editingId || undefined });
@@ -204,9 +262,11 @@ function setFormFlight(flight) {
   const form = $('#flight-form');
   [...form.elements].forEach((element) => {
     if (!element.name) return;
-    const value = element.name === 'tags' ? (flight.tagNames || []).join(', ') : flight[element.name];
-    element.value = value ?? '';
+    element.value = flight[element.name] ?? '';
   });
+  ensureTags(flight.tagNames);
+  state.selectedTagNames = flight.tagNames?.length ? [flight.tagNames[0]] : [];
+  renderTagEditor();
   syncAirportLabels();
   syncEditorBackdrop();
 }
@@ -214,6 +274,8 @@ function setFormFlight(flight) {
 function resetForm() {
   state.editingId = null;
   $('#flight-form').reset();
+  state.selectedTagNames = [];
+  renderTagEditor();
   $('#save-button-label').textContent = '加入记录';
   $('.save-flight-button b').textContent = '＋';
   $('.save-flight-button').setAttribute('aria-label','加入记录');
@@ -261,7 +323,8 @@ function compareFlightsChronologically(left, right) {
 function recordCardMarkup(flight) {
   const title = flight.registration || '';
   const distance = `${Math.round(Number(flight.distanceKm || 0)).toLocaleString('zh-CN')} km`;
-  const card = renderFlightCardMarkup({ layout:'landscape', title, aircraftType:flight.aircraftType, flightNumber:flight.flightNumber, date:flight.date, originIata:flight.originIata, originLabel:airportName(flight.originIata), departureTime:flight.departureTime, destinationIata:flight.destinationIata, destinationLabel:airportName(flight.destinationIata), arrivalTime:flight.arrivalTime, distanceLabel:distance, routeColor:'var(--accent)', remark:flight.remark, registration:flight.registration });
+  const routeColor = tagForName(flight.tagNames?.[0])?.color || 'var(--accent)';
+  const card = renderFlightCardMarkup({ layout:'landscape', title, aircraftType:flight.aircraftType, flightNumber:flight.flightNumber, date:flight.date, originIata:flight.originIata, originLabel:airportName(flight.originIata), departureTime:flight.departureTime, destinationIata:flight.destinationIata, destinationLabel:airportName(flight.destinationIata), arrivalTime:flight.arrivalTime, distanceLabel:distance, routeColor, remark:flight.remark, registration:flight.registration });
   return `<div class="record-flight-slot" data-record-id="${escapeHtml(flight.id)}"><div class="record-card-actions"><button class="edit-record" type="button" data-edit-record="${escapeHtml(flight.id)}" aria-label="编辑 ${escapeHtml(flight.flightNumber)}">✎</button><button class="delete-record" type="button" data-delete-record="${escapeHtml(flight.id)}" aria-label="删除 ${escapeHtml(flight.flightNumber)}">×</button></div><article class="widget widget-featured appearance-inherit" data-card-layout="landscape"><div class="widget-content" data-card-layout="landscape">${card}</div></article></div>`;
 }
 
@@ -410,8 +473,10 @@ async function loadAppCache(appId) {
   try {
     const project = await dbGet(`current-project:${appId}`);
     if (!project?.flights?.length) throw new Error(`${appId === 'sillage' ? 'Sillage' : 'Calque'} 暂无已保存航班。`);
-    const tags = new Map((project.tags || []).map((tag) => [tag.id, tag.name]));
+    const projectTags = project.tags || [];
+    const tags = new Map(projectTags.map((tag) => [tag.id, tag.name]));
     const flights = project.flights.map((flight) => ({ ...flight, tagNames:(flight.tagIds || []).map((id) => tags.get(id)).filter(Boolean) }));
+    ensureFlightTags(flights, projectTags);
     const added = appendFlights(flights);
     showToast(`已从 ${appId === 'sillage' ? 'Sillage' : 'Calque'} 追加 ${added} 条航班。`);
   } catch (error) { showToast(error.message || '读取缓存失败。'); }
@@ -422,7 +487,7 @@ async function transferTo(appId) {
   const invalid = state.flights.filter((flight) => !isValidFlight(flight));
   if (invalid.length) { showToast(`有 ${invalid.length} 条记录缺少日期、航班号或起降机场。`); return; }
   try {
-    await dbPut(`record-transfer:${appId}`, { schemaVersion:1, createdAt:new Date().toISOString(), flights:state.flights });
+    await dbPut(`record-transfer:${appId}`, { schemaVersion:2, createdAt:new Date().toISOString(), flights:state.flights, tags:state.tags });
     window.location.href = `./${appId}/`;
   } catch { showToast('无法写入本地缓存，请检查浏览器存储权限。'); }
 }
@@ -619,6 +684,33 @@ function bindEvents() {
     if (normalized) event.target.value = normalized;
   }));
   ['[name="aircraftType"]','[name="registration"]'].forEach((selector) => $(selector).addEventListener('input', syncEditorBackdrop));
+  $('#record-tag-input').addEventListener('input', () => updateTagSuggestions(true));
+  $('#record-tag-input').addEventListener('focus', () => updateTagSuggestions(true));
+  $('#record-tag-input').addEventListener('blur', () => setTimeout(() => { commitPrimaryTag(); updateTagSuggestions(false); }, 120));
+  $('#record-tag-color').addEventListener('input', (event) => {
+    $('#record-tag-color-ring').style.setProperty('--picker-color', event.target.value);
+    const tag = tagForName($('#record-tag-input').value.trim());
+    if (!tag) { updateTagSuggestions(true); return; }
+    tag.color = event.target.value;
+    renderRecords();
+  });
+  $('#record-tag-color').addEventListener('change', () => schedulePersist());
+  $('#record-tag-suggestions').addEventListener('pointerdown', (event) => {
+    const option = event.target.closest('[data-record-tag-option]');
+    const create = event.target.closest('[data-record-tag-create]');
+    if (!option && !create) return;
+    event.preventDefault(); event.stopPropagation();
+    if (option) {
+      const tag = state.tags.find((item) => item.id === option.dataset.recordTagOption);
+      if (!tag) return;
+      state.selectedTagNames = [tag.name];
+    } else {
+      const name = create.dataset.recordTagCreate.trim();
+      const tag = { id:`record-tag-${Date.now()}`, name, color:$('#record-tag-color').value || TAG_COLORS[state.tags.length % TAG_COLORS.length] };
+      state.tags.push(tag); state.selectedTagNames = [name]; schedulePersist();
+    }
+    renderTagEditor();
+  });
   $('#record-list').addEventListener('click', (event) => {
     const edit = event.target.closest('[data-edit-record]'); const remove = event.target.closest('[data-delete-record]');
     if (edit) {
@@ -653,8 +745,13 @@ async function initialize() {
   await loadAirports();
   try {
     const draft = await dbGet(DRAFT_KEY);
-    if (Array.isArray(draft?.flights)) state.flights = draft.flights.map(normalizeFlight).filter(isValidFlight);
+    if (Array.isArray(draft?.flights)) {
+      state.flights = draft.flights.map(normalizeFlight).filter(isValidFlight);
+      state.tags = Array.isArray(draft.tags) ? draft.tags.map((tag, index) => ({ id:String(tag.id || `record-tag-saved-${index}`), name:String(tag.name || '').trim(), color:String(tag.color || TAG_COLORS[index % TAG_COLORS.length]) })).filter((tag) => tag.name) : [];
+      ensureFlightTags(state.flights, state.tags);
+    }
   } catch { $('#save-state').textContent = '本次会话未保存'; }
+  renderTagEditor();
   renderRecords();
 }
 
