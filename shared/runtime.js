@@ -998,8 +998,8 @@ function renderCanvas() {
   const canvasIsDark = state.canvas.theme === 'dark' || (state.canvas.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.style.setProperty('--canvas-overlay-text', canvasIsDark ? '#b8b8bd' : '#73737a');
   document.documentElement.style.setProperty('--canvas-overlay-muted', canvasIsDark ? '#98989f' : '#8e8e93');
-  document.documentElement.style.setProperty('--canvas-overlay-popup-bg', canvasIsDark ? 'rgba(20,20,22,.88)' : 'rgba(255,255,255,.9)');
-  document.documentElement.style.setProperty('--canvas-overlay-popup-border', canvasIsDark ? 'rgba(255,255,255,.15)' : 'rgba(60,60,67,.14)');
+  document.documentElement.style.setProperty('--canvas-overlay-popup-bg', canvasIsDark ? 'rgba(30,30,32,.34)' : 'rgba(255,255,255,.44)');
+  document.documentElement.style.setProperty('--canvas-overlay-popup-border', canvasIsDark ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.62)');
   document.documentElement.style.setProperty('--github-logo-filter', canvasIsDark ? 'grayscale(1) brightness(0) invert(1) drop-shadow(0 1px 3px rgba(0,0,0,.95)) drop-shadow(0 0 6px rgba(0,0,0,.72))' : 'grayscale(1) brightness(0) drop-shadow(0 0 3px rgba(255,255,255,.98)) drop-shadow(0 0 7px rgba(255,255,255,.78))');
   document.documentElement.style.setProperty('--carto-attribution-color', canvasIsDark ? '#ffffff' : '#111111');
   document.documentElement.style.setProperty('--carto-attribution-edge', canvasIsDark ? '0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.72)' : '0 0 3px rgba(255,255,255,.98),0 0 7px rgba(255,255,255,.78)');

@@ -675,17 +675,16 @@ body.calque-background-editing .calque-align-control { display:none; }
 .github-project-link { display:inline-flex; align-items:center; gap:4px; }
 .inline-disclaimer-wrapper { cursor:help; color:var(--disclaimer-color,#111); font-weight:700; text-shadow:var(--disclaimer-edge,0 0 3px rgba(255,255,255,.95)); }
 .inline-disclaimer-popup {
-  position: absolute; bottom: calc(100% + 8px);
-  right: 0; width:min(420px,calc(100vw - 20px)); box-sizing: border-box;
-  background:var(--canvas-overlay-popup-bg); backdrop-filter: var(--backdrop-filter); -webkit-backdrop-filter: var(--backdrop-filter);
-  border:1px solid var(--canvas-overlay-popup-border); border-radius:12px; padding:12px 14px;
-  font-weight: normal; color: var(--canvas-overlay-muted); line-height: 1.55; text-shadow:none;
-  box-shadow:none; opacity:0; pointer-events:none;
-  transition: opacity 0.3s ease 0.1s, transform 0.3s ease 0.1s; transform: translateY(4px); text-align:left;
+  position:absolute; right:0; bottom:calc(100% + 10px);
+  width:620px; max-width:calc(100vw - 32px); box-sizing:border-box;
+  padding:14px 18px; color:var(--disclaimer-color,#111); border:1px solid var(--canvas-overlay-popup-border); border-radius:18px;
+  background:var(--canvas-overlay-popup-bg); box-shadow:0 12px 32px rgba(0,0,0,.15);
+  backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  font-size:10px; font-weight:400; line-height:1.6; text-align:left; text-shadow:none;
+  opacity:0; pointer-events:none;
+  transition:opacity 0.3s ease 0.1s,transform 0.3s ease 0.1s; transform:translateY(4px);
 }
-.inline-disclaimer-popup > strong { display:block; margin-bottom:7px; color:var(--canvas-overlay-text); font-size:10px; }
 .inline-disclaimer-popup p { margin:0; }
-.inline-disclaimer-popup p + p { margin-top:7px; }
 .inline-disclaimer-wrapper:hover .inline-disclaimer-popup,.inline-disclaimer-wrapper:focus .inline-disclaimer-popup,.inline-disclaimer-popup:hover { opacity:1; transform:translateY(0); pointer-events:auto; transition-delay:0s; }
 .github-mode-logo {width:12px; height:12px; vertical-align:text-bottom; opacity:.82; transition:filter .2s ease,opacity .2s ease; }
 .github-project-link:hover .github-mode-logo { opacity:1; }
