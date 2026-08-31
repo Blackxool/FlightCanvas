@@ -619,18 +619,19 @@ function dedupeFlights(flights) {
   });
 }
 
-function visibleFlights() {
+function flightMatchesFilters(flight) {
   const f = state.filters;
-  return state.flights.filter((flight) => {
-    if (!flight.enabled) return false;
-    const date = normalizeFlightDate(flight.date);
-    if (f.start && (!date || date < f.start)) return false;
-    if (f.end && (!date || date > f.end)) return false;
-    if (f.airlineMode !== 'all' && !f.airlines.includes(airlineCode(flight))) return false;
-    if (f.aircraftMode !== 'all' && !aircraftTypes(flight).some((type) => f.aircraft.includes(type))) return false;
-    if (f.tags.length && !flight.tagIds?.some((tag) => f.tags.includes(tag))) return false;
-    return true;
-  });
+  const date = normalizeFlightDate(flight.date);
+  if (f.start && (!date || date < f.start)) return false;
+  if (f.end && (!date || date > f.end)) return false;
+  if (f.airlineMode !== 'all' && !f.airlines.includes(airlineCode(flight))) return false;
+  if (f.aircraftMode !== 'all' && !aircraftTypes(flight).some((type) => f.aircraft.includes(type))) return false;
+  if (f.tags.length && !flight.tagIds?.some((tag) => f.tags.includes(tag))) return false;
+  return true;
+}
+
+function visibleFlights() {
+  return state.flights.filter((flight) => flight.enabled && flightMatchesFilters(flight));
 }
 
 function aircraftTypes(flight) { return String(flight.aircraftType || '').split('/').map((type) => type.trim()).filter(Boolean); }
@@ -852,6 +853,10 @@ function renderAircraftFilter() {
 
 function renderFlightTable() {
   const visibleIds = new Set(visibleFlights().map((flight) => flight.id));
+  const matchingFlights = state.flights.filter(flightMatchesFilters);
+  const allMatchingEnabled = matchingFlights.length > 0 && matchingFlights.every((flight) => flight.enabled);
+  $('#select-visible').textContent = allMatchingEnabled ? '全不选当前' : '全选当前';
+  $('#select-visible').disabled = !matchingFlights.length;
   $('#flight-table').innerHTML = state.flights.map((flight) => {
     const tag = tagFor(flight.primaryTagId);
     const options = [`<option value="">未标记</option>`, ...state.tags.map((item) => `<option value="${item.id}" ${item.id === flight.primaryTagId ? 'selected' : ''}>${escapeHtml(item.name)}</option>`)].join('');
@@ -864,8 +869,14 @@ function renderFlightTable() {
 }
 
 function renderTagManager() {
-  const tags = state.tags.map((tag) => `<div class="tag-editor-row" data-tag-id="${tag.id}"><label class="color-ring-picker tag-color-picker" style="--picker-color:${tag.color}" title="${escapeHtml(tag.name)} 颜色"><input data-tag-color="${tag.id}" type="color" value="${tag.color}" aria-label="${escapeHtml(tag.name)} 颜色"/></label><input data-tag-name="${tag.id}" type="text" maxlength="16" size="${Math.max(2, [...tag.name].length)}" value="${escapeHtml(tag.name)}" aria-label="标签名称"/><button class="tag-remove" data-remove-tag="${tag.id}" type="button" aria-label="删除 ${escapeHtml(tag.name)}"></button></div>`).join('');
+  const tagFlights = (tagId) => state.flights.filter((flight) => flight.tagIds?.includes(tagId));
+  const tagEnabled = (tagId) => { const flights = tagFlights(tagId); return !flights.length || flights.every((flight) => flight.enabled); };
+  const tags = state.tags.map((tag) => { const enabled = tagEnabled(tag.id); return `<div class="tag-editor-row${enabled ? ' tag-enabled' : ''}" data-tag-id="${tag.id}" aria-pressed="${enabled}"><label class="color-ring-picker tag-color-picker" style="--picker-color:${tag.color}" title="${escapeHtml(tag.name)} 颜色"><input data-tag-color="${tag.id}" type="color" value="${tag.color}" aria-label="${escapeHtml(tag.name)} 颜色"/></label><input data-tag-name="${tag.id}" type="text" maxlength="16" size="${Math.max(2, [...tag.name].length)}" value="${escapeHtml(tag.name)}" aria-label="标签名称"/><button class="tag-remove" data-remove-tag="${tag.id}" type="button" aria-label="删除 ${escapeHtml(tag.name)}"></button></div>`; }).join('');
   const nextColor = ['#e9573f', '#1677c8', '#16856d', '#d18919'][state.tags.length % 4];
+  const taggedFlights = state.flights.filter((flight) => flight.tagIds?.some((tagId) => state.tags.some((tag) => tag.id === tagId)));
+  const allTagsEnabled = taggedFlights.length > 0 && taggedFlights.every((flight) => flight.enabled);
+  $('#select-tags').textContent = allTagsEnabled ? '全不选' : '全选';
+  $('#select-tags').disabled = !taggedFlights.length;
   $('#tag-manager').innerHTML = `<div class="tag-editor-grid">${tags}<form class="tag-editor-row tag-add-row" id="tag-add-form"><label class="color-ring-picker tag-color-picker" style="--picker-color:${nextColor}" title="新标签颜色"><input id="new-tag-color" type="color" value="${nextColor}" aria-label="新标签颜色"/></label><input id="new-tag-name" type="text" maxlength="16" placeholder="添加标签" aria-label="添加标签"/></form></div>`;
 }
 
@@ -1576,39 +1587,56 @@ function renderRanking(items, widget) {
   const rankingPadding = layout === 'compact' ? 12 : 18;
   const innerWidth = width * UNIT - 18 - rankingPadding * 2;
   const measure = document.createElement('canvas').getContext('2d');
+  const rankingFontFamily = state.canvas.font === 'serif'
+    ? 'Georgia, "Times New Roman", "Noto Sans SC", "Microsoft YaHei", serif'
+    : '"Noto Sans SC", "Microsoft YaHei", sans-serif';
   const textWidth = (text, size, weight) => {
     if (!measure) return String(text).length * size;
-    measure.font = `${weight} ${size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    measure.font = `${weight} ${size}px ${rankingFontFamily}`;
     return measure.measureText(String(text)).width;
   };
-  const adaptiveDelta = (item, index) => {
-    let delta = [9, 6, 3][index] || 0;
-    const available = Math.max(44, innerWidth - 28);
-    while (delta > 0) {
-      const nameWidth = textWidth(item.name, 12 + delta, 760);
-      const valueWidth = textWidth(`${item.count} 次`, 10 + delta, 400);
-      if (nameWidth + valueWidth <= available) break;
-      delta -= 1;
-    }
-    return delta;
+  const totalWidth = (item, index, delta, scale) => {
+    const metaSize = (10 + delta) * scale; const nameSize = (12 + delta) * scale;
+    const indexWidth = textWidth(String(index + 1).padStart(2, '0'), metaSize, 800);
+    const nameWidth = textWidth(item.name, nameSize, 760);
+    const valueWidth = textWidth(`${item.count} 次`, metaSize, 400);
+    return Math.max(16, indexWidth) + nameWidth + valueWidth + 12;
+  };
+  const scaleToFit = (entries, startingScale = 1) => {
+    let scale = startingScale;
+    while (scale > .01 && entries.some(({ item, index, delta }) => totalWidth(item, index, delta, scale) > innerWidth)) scale -= .01;
+    return scale < startingScale ? Math.max(.01, scale * .97) : startingScale;
+  };
+  const tailEntries = items.slice(3).map((item, offset) => ({ item, index: offset + 3, delta: 0 }));
+  let commonScale = tailEntries.length ? scaleToFit(tailEntries) : 1;
+  let topDeltas = [9, 6, 3].slice(0, Math.min(3, items.length));
+  while (topDeltas.some((delta) => delta > 1) && items.slice(0, 3).some((item, index) => totalWidth(item, index, topDeltas[index], commonScale) > innerWidth)) {
+    topDeltas = topDeltas.map((delta) => Math.max(1, delta - 1));
+  }
+  if (items.slice(0, 3).some((item, index) => totalWidth(item, index, topDeltas[index], commonScale) > innerWidth)) {
+    commonScale = scaleToFit(items.map((item, index) => ({ item, index, delta: index < 3 ? topDeltas[index] : 0 })), commonScale);
+  }
+  const typographyFor = (index) => {
+    const delta = index < 3 ? topDeltas[index] : 0;
+    return { delta, nameSize: (12 + delta) * commonScale, metaSize: (10 + delta) * commonScale };
   };
   const rowHeight = () => 20;
   const availableHeight = Math.max(20, height * UNIT - 18 - rankingPadding * 2);
   const gap = 10; const omissionHeight = 14;
   const visible = [];
   const contentHeight = (entries, withOmission) => {
-    const blocks = entries.map((entry) => rowHeight() + entry.delta);
+    const blocks = entries.map((entry) => rowHeight() + entry.typography.delta);
     if (withOmission) blocks.push(omissionHeight);
     return blocks.reduce((sum, value) => sum + value, 0) + Math.max(0, blocks.length - 1) * gap;
   };
   for (const [index, item] of items.entries()) {
-    const entry = { ...item, delta: adaptiveDelta(item, index) };
+    const entry = { ...item, typography: typographyFor(index) };
     const trial = [...visible, entry];
     if (contentHeight(trial, trial.length < items.length) > availableHeight) break;
     visible.push(entry);
   }
   const omitted = visible.length < items.length;
-  const rows = visible.map((item, index) => `<div class="rank-row" style="--rank-step:${item.delta}px;--rank-row-height:${rowHeight()}px"><span class="rank-index">${String(index + 1).padStart(2, '0')}</span><strong class="rank-name">${escapeHtml(item.name)}</strong><span class="rank-value">${item.count} 次</span><span class="rank-bar"><i style="width:${(item.count / max) * 100}%"></i></span></div>`).join('');
+  const rows = visible.map((item, index) => `<div class="rank-row" style="--rank-step:${item.typography.delta}px;--rank-name-size:${item.typography.nameSize.toFixed(2)}px;--rank-meta-size:${item.typography.metaSize.toFixed(2)}px;--rank-row-height:${rowHeight()}px"><span class="rank-index">${String(index + 1).padStart(2, '0')}</span><strong class="rank-name">${escapeHtml(item.name)}</strong><span class="rank-value">${item.count} 次</span><span class="rank-bar"><i style="width:${(item.count / max) * 100}%"></i></span></div>`).join('');
   return `<div class="ranking-widget" data-card-layout="${layout}">${rows}${omitted ? '<div class="rank-row rank-row-more" aria-label="还有更多排名">...</div>' : ''}</div>`;
 }
 
@@ -3151,12 +3179,22 @@ function bindEvents() {
   });
   $('#tag-manager').addEventListener('input', (event) => { if (event.target.id === 'new-tag-color') { event.target.closest('.color-ring-picker')?.style.setProperty('--picker-color', event.target.value); return; } const id = event.target.dataset.tagColor; if (!id) return; const tag = state.tags.find((item) => item.id === id); if (!tag) return; tag.color = event.target.value; event.target.closest('.color-ring-picker')?.style.setProperty('--picker-color', event.target.value); renderCanvas(); });
   $('#tag-manager').addEventListener('change', (event) => { const id = event.target.dataset.tagColor || event.target.dataset.tagName; if (!id) return; const tag = state.tags.find((item) => item.id === id); if (!tag) return; if (event.target.dataset.tagColor) tag.color = event.target.value; if (event.target.dataset.tagName) tag.name = event.target.value.trim() || tag.name; saveHistory(); renderAll(); });
-  $('#tag-manager').addEventListener('click', (event) => { const button = event.target.closest('[data-remove-tag]'); if (!button) return; const id = button.dataset.removeTag; state.tags = state.tags.filter((tag) => tag.id !== id); state.flights.forEach((flight) => { flight.tagIds = (flight.tagIds || []).filter((tagId) => tagId !== id); if (flight.primaryTagId === id) flight.primaryTagId = flight.tagIds[0]; }); state.filters.tags = state.filters.tags.filter((tagId) => tagId !== id); saveHistory(); renderAll(); });
+  $('#tag-manager').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove-tag]');
+    if (button) { const id = button.dataset.removeTag; state.tags = state.tags.filter((tag) => tag.id !== id); state.flights.forEach((flight) => { flight.tagIds = (flight.tagIds || []).filter((tagId) => tagId !== id); if (flight.primaryTagId === id) flight.primaryTagId = flight.tagIds[0]; }); state.filters.tags = state.filters.tags.filter((tagId) => tagId !== id); saveHistory(); renderAll(); return; }
+    const row = event.target.closest('[data-tag-id]');
+    if (!row || event.target.closest('input, .color-ring-picker, [data-remove-tag]')) return;
+    const flights = state.flights.filter((flight) => flight.tagIds?.includes(row.dataset.tagId));
+    const enable = !flights.length || !flights.every((flight) => flight.enabled);
+    flights.forEach((flight) => { flight.enabled = enable; });
+    saveHistory(); renderAll();
+  });
   const addTagFromInput = () => { const input = $('#new-tag-name'); const name = input?.value.trim(); if (!name) return; if (state.tags.some((tag) => tag.name === name)) { showToast('已经存在同名标签。'); input.value = ''; return; } const color = $('#new-tag-color')?.value || '#e9573f'; state.tags.push({ id: `tag-${Date.now()}`, name, color }); saveHistory(); renderAll(); };
   $('#tag-manager').addEventListener('submit', (event) => { event.preventDefault(); addTagFromInput(); });
   $('#tag-manager').addEventListener('keydown', (event) => { if (event.target.id !== 'new-tag-name' || event.key !== 'Enter') return; event.preventDefault(); addTagFromInput(); });
   $('#tag-manager').addEventListener('focusout', (event) => { if (event.target.id === 'new-tag-name') addTagFromInput(); });
-  $('#select-visible').addEventListener('click', () => { const matching = new Set(visibleFlights().map((flight) => flight.id)); state.flights.forEach((flight) => { if (matching.has(flight.id)) flight.enabled = true; }); saveHistory(); renderAll(); });
+  $('#select-tags').addEventListener('click', () => { const tagIds = new Set(state.tags.map((tag) => tag.id)); const flights = state.flights.filter((flight) => flight.tagIds?.some((tagId) => tagIds.has(tagId))); const enable = !flights.length || !flights.every((flight) => flight.enabled); flights.forEach((flight) => { flight.enabled = enable; }); saveHistory(); renderAll(); });
+  $('#select-visible').addEventListener('click', () => { const matching = state.flights.filter(flightMatchesFilters); const enable = !matching.length || !matching.every((flight) => flight.enabled); matching.forEach((flight) => { flight.enabled = enable; }); saveHistory(); renderAll(); });
   $('#filter-date-start').addEventListener('change', (event) => { state.filters.start = event.target.value; if (state.filters.end && state.filters.start > state.filters.end) state.filters.end = state.filters.start; saveHistory(); renderAll(); }); $('#filter-date-end').addEventListener('change', (event) => { state.filters.end = event.target.value; if (state.filters.start && state.filters.end < state.filters.start) state.filters.start = state.filters.end; saveHistory(); renderAll(); });
   $$('#theme-mode button').forEach((button) => button.addEventListener('click', () => setTheme(button.dataset.value))); $$('#font-mode button').forEach((button) => button.addEventListener('click', () => { state.canvas.font = button.dataset.value; saveHistory(); renderAll(); }));
   $$('#accent-swatches button').forEach((button) => button.addEventListener('click', () => { state.canvas.accent = button.dataset.color; saveHistory(); renderAll(); })); $('#accent-custom').addEventListener('input', (event) => { state.canvas.accent = event.target.value; renderAll(); }); $('#accent-custom').addEventListener('change', saveHistory);
