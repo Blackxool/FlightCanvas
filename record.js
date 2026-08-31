@@ -6,7 +6,7 @@ const DRAFT_KEY = 'record-draft';
 const REQUIRED_FIELDS = ['date', 'flightNumber', 'originIata', 'destinationIata'];
 const TAG_COLORS = ['#e9573f', '#1677c8', '#16856d', '#d18919', '#8d5fd3', '#db4f8a'];
 
-const state = { flights: [], editingId: null, airports: new Map(), saveTimer: null, filters: { dateFrom:'', dateTo:'', airline:'', timeFrom:'', timeTo:'', aircraft:'' }, editorTarget: { year:'', row:0, column:0 }, editorVisualReady:false };
+const state = { flights: [], editingId: null, airports: new Map(), saveTimer: null, filters: { dateFrom:'', dateTo:'', airline:'', timeFrom:'', timeTo:'', aircraft:'' }, editorTarget: { year:'', row:0 } };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -447,8 +447,6 @@ function setFilterDrawer(open) {
   $('#filter-toggle').setAttribute('aria-expanded', String(active));
 }
 
-const PANEL_POSITION_KEY = 'flight-canvas-record-grid-position-v7';
-
 function gridMetrics(row) {
   const style = getComputedStyle(row);
   const tracks = style.gridTemplateColumns.split(' ').filter((track) => Number.parseFloat(track) > 1);
@@ -467,66 +465,50 @@ function maximumEditorRow(row, columns) {
   return Math.max(0, flightRows - 1);
 }
 
-function mountEditorPlaceholder(forceVisualSync = false) {
+function positionFixedEditor(row = null) {
+  requestAnimationFrame(() => {
+    const panel = $('#floating-entry');
+    const archiveBox = $('#record-list').getBoundingClientRect();
+    const workspaceBox = $('.record-workspace').getBoundingClientRect();
+    let gridLeft = archiveBox.left;
+    if (row) {
+      const rowBox = row.getBoundingClientRect();
+      gridLeft = rowBox.left + gridMetrics(row).offsetX;
+    } else {
+      const columns = Math.max(2, Math.floor((archiveBox.width + 42) / 362));
+      const gridWidth = columns * 320 + Math.max(0, columns - 1) * 42;
+      gridLeft += Math.max(0, (archiveBox.width - gridWidth) / 2);
+    }
+    panel.style.setProperty('--entry-grid-width', '640px');
+    panel.style.setProperty('--entry-grid-height', '320px');
+    panel.style.left = `${gridLeft + 9}px`;
+    panel.style.top = `${workspaceBox.top + Math.max(0, (workspaceBox.height - archiveBox.height) / 2) + 9}px`;
+  });
+}
+
+function mountEditorPlaceholder() {
   document.querySelector('#editor-grid-placeholder')?.remove();
   const groups = $$('.year-group');
-  if (!groups.length) return;
+  if (!groups.length) { positionFixedEditor(); return; }
   let group = groups.find((item) => item.dataset.year === state.editorTarget.year) || groups[0];
   const row = group.querySelector('.year-card-row');
   state.editorTarget.year = group.dataset.year;
   const placeholder = document.createElement('div');
   placeholder.id = 'editor-grid-placeholder'; placeholder.className = 'editor-grid-placeholder';
   const { columns } = gridMetrics(row);
-  state.editorTarget.column = Math.max(0, Math.min(columns-2, Number(state.editorTarget.column) || 0));
   state.editorTarget.row = Math.max(0, Math.min(maximumEditorRow(row, columns), Number(state.editorTarget.row) || 0));
-  placeholder.style.gridColumn = `${state.editorTarget.column + 1} / span 2`;
+  placeholder.style.gridColumn = '1 / span 2';
   placeholder.style.gridRow = `${state.editorTarget.row + 1} / span 2`;
   row.prepend(placeholder);
-  requestAnimationFrame(() => {
-    const panel = $('#floating-entry');
-    panel.style.setProperty('--entry-grid-width', '640px');
-    panel.style.setProperty('--entry-grid-height', '320px');
-    if (!state.editorVisualReady || forceVisualSync) {
-      const box = placeholder.getBoundingClientRect();
-      // Native flight cards sit 9px inside their 320px grid slots. Align the
-      // editor's visible surface to that same inset while the hole keeps its
-      // full two-slot footprint.
-      panel.style.left = `${box.left + 9}px`;
-      panel.style.top = `${box.top + 9}px`;
-      state.editorVisualReady = true;
-    }
-  });
-}
-
-function savePanelPosition() {
-  try { localStorage.setItem(PANEL_POSITION_KEY, JSON.stringify({ target:state.editorTarget })); } catch { /* optional */ }
-}
-
-function restorePanelPosition() {
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(PANEL_POSITION_KEY) || 'null'); } catch { /* use default */ }
-  if (saved?.target) state.editorTarget = { ...state.editorTarget, ...saved.target };
-}
-
-function dropEditorAt(clientX, clientY) {
-  const panel = $('#floating-entry'); panel.style.pointerEvents = 'none';
-  let row = document.elementsFromPoint(clientX, clientY).map((element) => element.closest?.('.year-card-row')).find(Boolean);
-  panel.style.pointerEvents = '';
-  if (!row) row = $$('.year-card-row').sort((left, right) => Math.abs(left.getBoundingClientRect().top-clientY)-Math.abs(right.getBoundingClientRect().top-clientY))[0];
-  if (!row) return;
-  const box = row.getBoundingClientRect(); const { cell, gap, rowGap, columns, offsetX } = gridMetrics(row);
-  const gridLeft = box.left + offsetX;
-  const gridRow = Math.max(0, Math.min(maximumEditorRow(row, columns), Math.floor((clientY-box.top)/(cell+rowGap))));
-  const column = Math.max(0,Math.min(columns-2,Math.floor((clientX-gridLeft)/(cell+gap))));
-  state.editorTarget = { year:row.closest('.year-group').dataset.year, row:gridRow, column };
-  mountEditorPlaceholder(true);
-  savePanelPosition();
+  // Native flight cards sit 9px inside their 320px grid slots. Keep the
+  // fixed editor on the same top-left inset while its grid hole moves.
+  positionFixedEditor(row);
 }
 
 function syncEditorHoleToViewport() {
   const panel = $('#floating-entry');
   const groups = $$('.year-group');
-  if (!groups.length || panel.classList.contains('dragging')) return;
+  if (!groups.length) return;
   const panelBox = panel.getBoundingClientRect();
   const centerY = panelBox.top + panelBox.height / 2;
   const visualHoleTop = panelBox.top - 9;
@@ -537,47 +519,17 @@ function syncEditorHoleToViewport() {
   })[0];
   const row = group.querySelector('.year-card-row');
   const box = row.getBoundingClientRect();
-  const { cell, gap, rowGap, columns, offsetX } = gridMetrics(row);
-  const gridLeft = box.left + offsetX;
+  const { cell, rowGap, columns } = gridMetrics(row);
   const next = {
     year:group.dataset.year,
-    row:Math.max(0,Math.min(maximumEditorRow(row, columns),Math.round((visualHoleTop-box.top)/(cell+rowGap)))),
-    column:Math.max(0,Math.min(columns-2,Math.round((panelBox.left-gridLeft)/(cell+gap))))
+    row:Math.max(0,Math.min(maximumEditorRow(row, columns),Math.round((visualHoleTop-box.top)/(cell+rowGap))))
   };
-  if (next.year === state.editorTarget.year && next.row === state.editorTarget.row && next.column === state.editorTarget.column) return;
+  if (next.year === state.editorTarget.year && next.row === state.editorTarget.row) return;
   state.editorTarget = next;
-  mountEditorPlaceholder(false);
-  savePanelPosition();
+  mountEditorPlaceholder();
 }
 
-function bindFloatingPanel() {
-  const panel = $('#floating-entry'); let drag = null; let suppressClick = false; let lastAutoScroll = 0;
-  panel.addEventListener('click', (event) => { if (suppressClick) { event.preventDefault(); event.stopPropagation(); } }, true);
-  panel.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
-    const box = panel.getBoundingClientRect();
-    drag = { pointerId:event.pointerId, startX:event.clientX, startY:event.clientY, offsetX:event.clientX-box.left, offsetY:event.clientY-box.top, moved:false };
-    panel.setPointerCapture(event.pointerId);
-  });
-  panel.addEventListener('pointermove', (event) => {
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    if (!drag.moved && Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY) < 2) return;
-    drag.moved = true; panel.classList.add('dragging'); event.preventDefault();
-    const left = Math.max(0,Math.min(innerWidth-panel.offsetWidth,event.clientX-drag.offsetX));
-    const top = Math.max(72,Math.min(innerHeight-panel.offsetHeight,event.clientY-drag.offsetY));
-    panel.style.left=`${left}px`; panel.style.top=`${top}px`;
-    const scroller = $('#record-list'); const scrollBox = scroller.getBoundingClientRect(); const now = performance.now();
-    if (now-lastAutoScroll > 150) {
-      if (event.clientY > scrollBox.bottom-54 && scroller.scrollTop < scroller.scrollHeight-scroller.clientHeight) { scroller.scrollBy({top:182,behavior:'auto'}); lastAutoScroll=now; }
-      else if (event.clientY < scrollBox.top+54 && scroller.scrollTop > 0) { scroller.scrollBy({top:-182,behavior:'auto'}); lastAutoScroll=now; }
-    }
-  });
-  const finish = (event) => {
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const moved = drag.moved; drag = null; panel.classList.remove('dragging');
-    if (moved) { suppressClick = true; event.preventDefault(); dropEditorAt(event.clientX,event.clientY); setTimeout(() => { suppressClick = false; }, 0); }
-  };
-  panel.addEventListener('pointerup', finish); panel.addEventListener('pointercancel', finish);
+function bindFixedEditor() {
   window.addEventListener('resize', () => { updateArchiveViewport(); mountEditorPlaceholder(); });
 }
 
@@ -616,8 +568,7 @@ function bindDiscreteScroll() {
     if (activeRow) {
       const { columns } = gridMetrics(activeRow);
       state.editorTarget.row = Math.max(0,Math.min(maximumEditorRow(activeRow,columns),Number(state.editorTarget.row||0)+direction));
-      mountEditorPlaceholder(false);
-      savePanelPosition();
+      mountEditorPlaceholder();
     }
     programmatic = true;
     scroller.scrollTo({ top:next, behavior:'auto' });
@@ -699,9 +650,8 @@ function bindEvents() {
 
 async function initialize() {
   bindEvents();
-  bindFloatingPanel();
+  bindFixedEditor();
   bindDiscreteScroll();
-  restorePanelPosition();
   await loadAirports();
   try {
     const draft = await dbGet(DRAFT_KEY);

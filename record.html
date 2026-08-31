@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#08090a" media="(prefers-color-scheme:dark)">
   <link rel="icon" href="./assets/SC.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./shared/shell.css?v=20260830-original-card">
-  <link rel="stylesheet" href="./record.css?v=20260830-bookmark-motion-x-1">
+  <link rel="stylesheet" href="./record.css?v=20260831-fixed-editor-1">
   <title>Flight Canvas · 数据录入</title>
 </head>
 <body>
@@ -39,7 +39,7 @@
 
   <main class="record-workspace">
     <span id="save-state" hidden>已自动保存</span><strong id="record-count" hidden>0</strong>
-    <section class="floating-entry" id="floating-entry" data-position="top-left">
+    <section class="floating-entry" id="floating-entry">
       <form class="flight-editor-card" id="flight-form" novalidate>
         <div class="editor-card-top">
           <label class="card-input date-input"><span>日期 *</span><input id="flight-date" name="date" type="text" inputmode="numeric" placeholder="2026.08.01" autocomplete="off" required></label>
@@ -69,6 +69,6 @@
     </section>
   </main>
   <div class="toast" id="toast" role="status"></div>
-  <script type="module" src="./record.js?v=20260830-editor-bookmark-layer-1"></script>
+  <script type="module" src="./record.js?v=20260831-fixed-editor-1"></script>
 </body>
 </html>
