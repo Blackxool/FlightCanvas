@@ -281,4 +281,10 @@ html,body{width:100%!important;height:100%!important;min-width:1080px!important;
 .record-toolbar .transfer-surface{transition:transform .18s cubic-bezier(.22,.8,.24,1)}
 .record-toolbar .transfer-button:hover .transfer-surface,.record-toolbar .transfer-button:focus-visible .transfer-surface{transform:translateY(-3px)}
 
+/* Preserve horizontal centering while lifting; align copy to the surface top. */
+.record-toolbar .transfer-surface{place-items:start center;padding:5px 0 0!important}
+.record-toolbar .transfer-surface .transfer-copy{align-self:start}
+.record-toolbar .transfer-button:hover .transfer-surface,.record-toolbar .transfer-button:focus-visible .transfer-surface{transform:translate(-50%,-3px)}
+.record-toolbar .transfer-button:hover .transfer-surface,.record-toolbar .transfer-button:focus-visible .transfer-surface{border-color:var(--line)!important;background:var(--fill)!important;filter:none!important}
+
 .toolbar-title-link,.toolbar-title-link:visited,.toolbar-title-link:hover,.toolbar-title-link:focus,.toolbar-title-link:focus-visible{color:inherit;text-decoration:none;outline:0}
