@@ -392,14 +392,12 @@ body { min-width:960px; min-height:0; background:var(--app-bg); color:var(--app-
 .export-scale-group { margin-bottom:18px; }
 .export-block + .export-block { margin-top:18px; padding-top:17px; border-top:1px solid var(--app-line); }
 .export-block-title { margin-bottom:9px; color:var(--app-text); font-size:11px; font-weight:850; }
-.export-block-heading { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:9px; }.export-block-heading .export-block-title { margin:0; }.export-block-heading > span { color:var(--app-muted); font-size:8px; font-weight:650; text-align:right; white-space:nowrap; }
 .export-two-column-row { display:grid; grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr); gap:8px; }
-.export-three-column-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .dynamic-settings-row { align-items:end; margin-bottom:9px; }
 .compact-export-control { display:grid; gap:6px; min-width:0; color:var(--app-muted); font-size:9px; font-weight:750; }
 .compact-export-control .segmented-control { min-width:0; }
 .compact-export-control .segmented-control button { min-width:0; padding-inline:5px; }
-.export-two-column-row .primary-button,.export-two-column-row .secondary-button,.export-three-column-row .primary-button,.export-three-column-row .secondary-button { width:100%; min-width:0; min-height:42px; margin:0; padding-inline:7px; border-radius:14px; font-size:10px; }
+.export-two-column-row .primary-button,.export-two-column-row .secondary-button { width:100%; min-width:0; min-height:42px; margin:0; padding-inline:7px; border-radius:14px; font-size:10px; }
 .motion-export-section .motion-preview-button { margin-top:0; }
 .motion-preview-button { display:flex; align-items:center; justify-content:center; gap:7px; margin-top:0; }
 .motion-preview-button > span:first-child { width:12px; font-size:10px; }
