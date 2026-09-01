@@ -23,6 +23,14 @@ export function initUploadButton(host, options = {}) {
   root.querySelector('.frame-shell')?.classList.add('embed-mode');
   new Function('root', decode(SCRIPT))(root);
   const fitEmbeddedPlaneSky = () => root.querySelectorAll('#plane-image svg#svg1').forEach((svg) => svg.setAttribute('preserveAspectRatio', 'none'));
+  const reselectControl = root.querySelector('#reselect');
+  const ensureReselectControl = () => {
+    const frame = root.querySelector('#plane-frame');
+    const dimensions = root.querySelector('#file-dimensions');
+    if (frame?.classList.contains('has-file') && dimensions && reselectControl?.parentElement !== dimensions) dimensions.append(reselectControl);
+  };
+  const reselectObserver = new MutationObserver(ensureReselectControl);
+  reselectObserver.observe(root, { childList: true, subtree: true });
   fitEmbeddedPlaneSky();
   root.addEventListener('upload-button-mode', (event) => options.onModeChange?.(event.detail?.mode));
   root.addEventListener('upload-button-file', (event) => {
@@ -44,18 +52,17 @@ export function initUploadButton(host, options = {}) {
     const frame = root.querySelector('#plane-frame');
     const nameNode = root.querySelector('#file-name');
     const dimensions = root.querySelector('#file-dimensions');
-    const reselect = root.querySelector('#reselect');
     if (!frame || !nameNode || !dimensions) return;
     if (!imageData && !name) return;
     frame.classList.add('has-file');
     nameNode.textContent = name || nameNode.textContent.trim() || '未命名图片';
     dimensions.textContent = '';
-    if (reselect && reselect.parentElement !== dimensions) dimensions.append(reselect);
+    ensureReselectControl();
     if (imageData) {
       const image = new root.ownerDocument.defaultView.Image();
       image.onload = () => { dimensions.prepend(`${image.naturalWidth} x ${image.naturalHeight} `); };
       image.src = imageData;
     }
   };
-  return { setTheme: (theme) => { root.setTheme?.(theme); fitEmbeddedPlaneSky(); }, setRouteColor: (color) => root.setRouteColor?.(color), setFlightCount, setImageState, destroy: () => host.replaceChildren() };
+  return { setTheme: (theme) => { root.setTheme?.(theme); fitEmbeddedPlaneSky(); }, setRouteColor: (color) => root.setRouteColor?.(color), setFlightCount, setImageState, destroy: () => { reselectObserver.disconnect(); host.replaceChildren(); } };
 }
