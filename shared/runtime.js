@@ -53,6 +53,19 @@ const defaultWidgets = [
   { id: 'default-image', type: 'image', x: 3, y: 3, w: 2, h: 3, settings: { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'bottom' } },
 ];
 
+const defaultCalqueWidgets = [
+  { id: 'stack-1788269511642', type: 'stack', x: .33031578947368406, y: .4994152046783626, w: 2, h: 1, settings: { direction: 'up', duration: 2.5, activeIndex: 0, children: [
+    { id: 'featured-1788254617815', type: 'featured', x: 4.82, y: 3.82, w: 2, h: 1, appearance: 'dark', settings: { airportLabelMode: 'both', showRemark: true, showTags: true } },
+    { id: 'summary-1788270639995', type: 'summary', x: .18, y: .18, w: 2, h: 1, appearance: 'dark', settings: { metrics: ['distance', 'duration'] } },
+  ] } },
+  { id: 'image-1788271932632', type: 'image', x: 2.6725146198830414, y: .4994152046783626, w: 2, h: 1, appearance: 'dark', settings: { imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, notePosition: 'top' } },
+  { id: 'map-1788272860326', type: 'map', x: 3.6725146198830414, y: 5.6030409356725155, w: 1, h: 1, appearance: 'light', settings: { airportLabelMode: 'chinese', airportNameplateMode: 'self', mapView: { center: [21.033459382112262, 111.35009093576966], zoom: 4.5 } } },
+];
+
+const defaultCanvas = APP_ID === 'calque'
+  ? { cols: 5, rows: 7, theme: 'dark', accent: '#db4f8a', font: 'serif', scale: 3, locked: false, originReady: true, stackDirection: 'up', motionCycleSeconds: 8 }
+  : { cols: 5, rows: 7, theme: 'dark', accent: '#1677c8', font: 'serif', scale: 3, locked: false, originReady: true, stackDirection: 'up', motionCycleSeconds: 9 };
+
 const textFontOptions = [
   ['noto-sans', 'Noto Sans SC', '"Noto Sans SC","Microsoft YaHei",sans-serif'],
   ['noto-serif', 'Noto Serif SC', '"Noto Serif SC","Songti SC",serif'],
@@ -87,8 +100,8 @@ const state = {
   tags: structuredClone(defaultTags),
   airports: { ...airportFallback },
   filters: { start: '', end: '', airlines: [], aircraft: [], airlineMode: 'all', aircraftMode: 'all', tags: [] },
-  canvas: { cols: 5, rows: 7, theme: 'dark', accent: '#1677c8', font: 'serif', scale: 3, locked: false, originReady: true, stackDirection: 'up', motionCycleSeconds: 9 },
-  widgets: structuredClone(defaultWidgets),
+  canvas: structuredClone(defaultCanvas),
+  widgets: structuredClone(APP_ID === 'calque' ? defaultCalqueWidgets : defaultWidgets),
   selectedWidgetId: null,
   history: [],
   historyIndex: -1,
@@ -135,7 +148,7 @@ const routeMapTimers = new Set();
 const retiredMapTimers = new Set();
 const imagePreviewJobs = new Set();
 let calqueBackgroundEditing = false;
-const defaultCalqueMedia = { mode: 'route', imageData: '', imagePreviewData: '', imageName: '', imageWidth: 0, imageHeight: 0, imagePreviewWidth: 0, imagePreviewHeight: 0, mapSettings: { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '', notePosition: 'bottom-left', note: '' } };
+const defaultCalqueMedia = { mode: 'route', imageData: '', imagePreviewData: '', imageName: '', imageWidth: 0, imageHeight: 0, imagePreviewWidth: 0, imagePreviewHeight: 0, mapSettings: { airportLabelMode: 'chinese', airportNameplateMode: 'self', highlightRoutes: '', notePosition: 'bottom-left', note: '', mapView: { center: [20.859336408194547, 111.35009093576966], zoom: 5.5 }, airportVisibility: 'all', imageOffsetX: 20.036060788185807, imageOffsetY: 0, imageScale: 1 } };
 let calqueMedia = structuredClone(defaultCalqueMedia);
 let calqueBackgroundImageJob = 0;
 let calqueBackgroundPreviewJob = '';
@@ -3870,6 +3883,7 @@ async function importFile(file) {
   if (!file) return;
   const replacingDemo = state.isDemo;
   const previousTags = replacingDemo ? structuredClone(state.tags) : null;
+  const currentData = { isDemo: state.isDemo, flights: structuredClone(state.flights), tags: structuredClone(state.tags), filters: structuredClone(state.filters) };
   if (replacingDemo) state.tags = [];
   try {
     const filename = file.name.toLowerCase();
@@ -3884,7 +3898,24 @@ async function importFile(file) {
       if (filename.endsWith('.json') || filename.endsWith('.flightcanvas')) {
         const data = JSON.parse(text);
         if (data?.canvas && Array.isArray(data.widgets) && Array.isArray(data.flights)) {
-          applyProjectState(data); saveHistory(); renderAll(); showToast(data.fileType === 'layout' ? '布局已导入。' : '本地项目已导入。'); return;
+          if (data.fileType === 'layout') {
+            const currentMedia = structuredClone(calqueMedia);
+            const layoutMedia = data.calqueMedia || {};
+            const mergedMedia = {
+              ...layoutMedia,
+              imageData: currentMedia.imageData || '',
+              imagePreviewData: currentMedia.imagePreviewData || '',
+              imageName: currentMedia.imageName || '',
+              imageWidth: currentMedia.imageWidth || 0,
+              imageHeight: currentMedia.imageHeight || 0,
+              imagePreviewWidth: currentMedia.imagePreviewWidth || 0,
+              imagePreviewHeight: currentMedia.imagePreviewHeight || 0,
+              mapSettings: { ...(layoutMedia.mapSettings || {}) },
+            };
+            applyProjectState({ ...data, ...currentData, calqueMedia: mergedMedia });
+            saveHistory(); renderAll(); showToast('布局已导入，当前航班、标签和筛选数据保持不变。'); return;
+          }
+          applyProjectState(data); saveHistory(); renderAll(); showToast('本地项目已导入。'); return;
         }
         imported = Array.isArray(data) ? data : data.flights;
         if (!Array.isArray(imported)) throw new Error('JSON 需要是航班数组，或是完整的本地项目文件。');
