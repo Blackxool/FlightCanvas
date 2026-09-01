@@ -283,6 +283,7 @@ window.addEventListener('calque-background-update', (event) => {
     state.canvas.cols = Math.max(1, Math.min(9, Math.round(detail.cols) || state.canvas.cols));
     state.canvas.rows = Math.max(1, Math.min(9, Math.round(detail.rows) || state.canvas.rows));
   } else if (detail.key === 'resetView') {
+    if (calqueMedia.mode === 'route') { resetMapView('calque-background-route'); return; }
     delete calqueMedia.mapSettings.mapView;
     delete calqueMedia.mapSettings.imageScale;
     delete calqueMedia.mapSettings.imageOffsetX;
@@ -318,6 +319,14 @@ function selectRenderedMapWidget(widget) {
   const targetId = parent && !selectedStackFor(parent) ? parent.id : widget.id;
   if (isCalqueAlignmentActive()) toggleCalqueAlignmentSelection(parent?.id || widget.id);
   else selectWidget(targetId);
+}
+
+function renderedMapIdFromTarget(target) {
+  return target instanceof Element ? target.closest('[data-route-map]')?.dataset.routeMap || '' : '';
+}
+
+function renderedMapIsActive(id) {
+  return Boolean(id && (id === state.selectedWidgetId || (id === 'calque-background-route' && calqueBackgroundEditing)));
 }
 function stackRandomOffset(stack) {
   let hash = 2166136261;
@@ -1411,8 +1420,7 @@ function initializeRouteMaps() {
       });
       const savedView = widget.settings?.mapView;
       if (savedView) map.setView(savedView.center, savedView.zoom);
-      else if (airports.length) map.fitBounds(window.L.latLngBounds(airports.map((airport) => airport.point)), { padding: [30, 30], maxZoom: 5.4 });
-      else map.setView([35.5, 103], 4.2);
+      else fitMapToDefaultView(map, widget, flights);
       const redrawDensity = installHeatmapDensityLayer(map, container, airports, widget.settings?.highlightColor || state.canvas.accent);
       map.on('moveend', () => {
         widget.settings ??= {};
@@ -1465,8 +1473,7 @@ function initializeRouteMaps() {
     });
     const savedView = widget.settings?.mapView;
     if (savedView) map.setView(savedView.center, savedView.zoom);
-    else if (points.length) map.fitBounds(window.L.latLngBounds(points), { padding: [22, 22], maxZoom: 5.4 });
-    else map.setView([35.5, 103], 4.2);
+    else fitMapToDefaultView(map, widget, flights);
     const syncRouteHighlights = () => {
       try {
         container.querySelector('.route-highlight-overlay')?.remove();
@@ -1572,6 +1579,17 @@ function updateMapEditability() {
     const editable = (id === state.selectedWidgetId || (id === 'calque-background-route' && calqueBackgroundEditing)) && !state.canvas.locked && !motionPreviewVisible;
     ['dragging', 'scrollWheelZoom', 'touchZoom', 'doubleClickZoom'].forEach((handler) => map[handler][editable ? 'enable' : 'disable']());
   });
+}
+
+function defaultMapPoints(widget, flights) {
+  if (widget?.type === 'heatmap') return heatmapAirportData(flights, widget.settings?.heatmapLocationMode === 'city' ? 'city' : 'airport').map((airport) => airport.point);
+  return [...new Set(flights.flatMap(routeAirportCodes))].map((code) => airportFor(code)).map((airport) => [Number(airport.latitude), Number(airport.longitude)]).filter((point) => point.every(Number.isFinite) && point[0] && point[1]);
+}
+
+function fitMapToDefaultView(map, widget, flights = visibleFlights()) {
+  const points = defaultMapPoints(widget, flights);
+  if (points.length) map.fitBounds(window.L.latLngBounds(points), { padding: widget?.type === 'heatmap' ? [30, 30] : [22, 22], maxZoom: 5.4, animate: false });
+  else map.setView([35.5, 103], 4.2, { animate: false });
 }
 
 function selectWidget(id) {
@@ -2273,12 +2291,18 @@ function removeWidget(id) {
 }
 
 function resetMapView(id) {
-  const widget = findWidgetById(id);
+  const widget = id === 'calque-background-route' ? calqueBackgroundWidget() : findWidgetById(id);
   if (!['map', 'heatmap'].includes(widget?.type)) return;
   widget.settings ??= {};
   delete widget.settings.mapView;
-  saveHistory();
-  renderAll();
+  const map = leafletMaps.get(id);
+  if (map?._container && map._loaded) {
+    fitMapToDefaultView(map, widget);
+    widget.settings.mapView = { center: [map.getCenter().lat, map.getCenter().lng], zoom: map.getZoom() };
+    saveHistory();
+    return;
+  }
+  saveHistory(); renderAll();
 }
 
 function bindWidgetInteractions(card) {
@@ -2706,6 +2730,7 @@ async function exportMovToFile(handle) {
   try {
     await writable.write(ftyp);
     await writable.write(mdatHeader);
+    await prepareBrowserMapSnapshots();
     await prepareExportImages(state.widgets, scale);
     await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
@@ -2746,6 +2771,7 @@ async function exportMovToFile(handle) {
   } finally {
     clearExportImages(state.widgets);
     clearCalqueBackgroundExport();
+    clearBrowserMapSnapshots();
     document.body.classList.remove('exact-export-capture');
     hideMotionPreview(true);
     renderCanvas();
@@ -2766,6 +2792,7 @@ async function createMovBlobLegacy() {
   const frames = [];
   document.body.classList.add('exact-export-capture');
   try {
+    await prepareBrowserMapSnapshots();
     await prepareExportImages(state.widgets, scale);
     await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
@@ -2789,6 +2816,7 @@ async function createMovBlobLegacy() {
   } finally {
     clearExportImages(state.widgets);
     clearCalqueBackgroundExport();
+    clearBrowserMapSnapshots();
     document.body.classList.remove('exact-export-capture');
     renderCanvas();
   }
@@ -2899,10 +2927,12 @@ async function mapTileForExport(tile, pixelRatio) {
 async function captureOnlineMapSnapshots() {
   const maps = [...canvasEl.querySelectorAll('[data-route-map].leaflet-container')];
   if (!maps.length) return {};
-  const snapshots = await Promise.all(maps.map(async (map) => {
+  const snapshots = [];
+  for (const map of maps) {
     const widgetId = map.dataset.routeMap;
     const tiles = [...map.querySelectorAll('.leaflet-tile')];
-    if (!widgetId || !tiles.length || tiles.some((tile) => !tile.complete || !tile.naturalWidth)) throw new Error('在线地图仍在加载，请稍后再导出。');
+    const hasLocalBasemap = Boolean(map.querySelector('.leaflet-minimal-basemap-land-pane svg'));
+    if (!widgetId || (!hasLocalBasemap && !tiles.length) || tiles.some((tile) => !tile.complete || !tile.naturalWidth)) throw new Error('地图仍在加载，请稍后再导出。');
     try {
       const mapBox = map.getBoundingClientRect();
       const canvasScale = Math.max(.01, currentCanvasScale());
@@ -2928,15 +2958,16 @@ async function captureOnlineMapSnapshots() {
       for (const svg of map.querySelectorAll('.leaflet-pane svg')) await drawMapSvgLayer(context, svg, mapBox, canvasScale);
       map.querySelectorAll('.leaflet-tooltip').forEach((tooltip) => drawMapTooltip(context, tooltip, mapBox, canvasScale));
       const leafletMap = leafletMaps.get(widgetId);
-      const widget = findWidgetById(widgetId);
-      return [widgetId, {
+      const widget = widgetId === 'calque-background-route' ? calqueBackgroundWidget() : findWidgetById(widgetId);
+      snapshots.push([widgetId, {
         image: canvas.toDataURL('image/png'),
         highlights: widget?.type === 'map' ? buildRouteHighlightMetadata(leafletMap, visibleFlights(), widget.settings?.highlightRoutes) : null,
-      }];
+      }]);
     } catch (error) {
-      throw new Error(`无法读取已显示的在线地图：${error instanceof Error ? error.message : '请稍后再试。'}`);
+      throw new Error(`无法读取已显示的地图：${error instanceof Error ? error.message : '请稍后再试。'}`);
     }
-  }));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
   return Object.fromEntries(snapshots);
 }
 
@@ -2952,6 +2983,26 @@ function attachMapSnapshots(widgets, snapshots) {
     }
     if (widget.type === 'stack') attachMapSnapshots(widget.settings?.children || [], snapshots);
   });
+}
+
+function clearMapSnapshots(widgets) {
+  widgets.forEach((widget) => {
+    if (widget.settings) { delete widget.settings.exportMapSnapshot; delete widget.settings.exportRouteHighlights; }
+    if (widget.type === 'stack') clearMapSnapshots(widget.settings?.children || []);
+  });
+}
+
+async function prepareBrowserMapSnapshots() {
+  await waitForMotionSurfaceReady();
+  const snapshots = await captureOnlineMapSnapshots();
+  attachMapSnapshots(state.widgets, snapshots);
+  const background = snapshots['calque-background-route'];
+  if (background) Object.assign(calqueMedia.mapSettings, { exportMapSnapshot: background.image, ...(background.highlights ? { exportRouteHighlights: background.highlights } : {}) });
+}
+
+function clearBrowserMapSnapshots() {
+  clearMapSnapshots(state.widgets);
+  delete calqueMedia.mapSettings.exportMapSnapshot; delete calqueMedia.mapSettings.exportRouteHighlights;
 }
 
 async function exactProjectSnapshot() {
@@ -3017,6 +3068,7 @@ async function createPngBlob() {
   const scale = Math.max(1, Math.min(3, Number(state.canvas.scale) || 1));
   document.body.classList.add('exact-export-capture');
   try {
+    await prepareBrowserMapSnapshots();
     await prepareExportImages(state.widgets, scale);
     await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
@@ -3040,6 +3092,7 @@ async function createPngBlob() {
   } finally {
     clearExportImages(state.widgets);
     clearCalqueBackgroundExport();
+    clearBrowserMapSnapshots();
     document.body.classList.remove('exact-export-capture');
     renderCanvas();
   }
@@ -3480,6 +3533,7 @@ function bindEvents() {
   });
   canvasEl.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
+    if (renderedMapIdFromTarget(event.target)) return;
     const imageCard = event.target.closest('.widget-image');
     const imageId = imageCard?.dataset.widgetId || imageCard?.dataset.stackChildId;
     const selectedImage = imageId && imageId === state.selectedWidgetId ? findWidgetById(imageId) : null;
@@ -3530,6 +3584,13 @@ function bindEvents() {
       }
       return;
     }
+    const mapId = renderedMapIdFromTarget(event.target);
+    if (mapId) {
+      if (renderedMapIsActive(mapId)) return;
+      stagePanState = { startX: event.clientX, startY: event.clientY, offsetX: viewportOffsetX, offsetY: viewportOffsetY, mapId, moved: false };
+      stageEl.classList.add('panning'); stageEl.setPointerCapture?.(event.pointerId); event.preventDefault();
+      return;
+    }
     if (findWidgetById(state.selectedWidgetId)?.type === 'image') { event.preventDefault(); return; }
     if (event.target.closest('.widget')) return;
     stagePanState = { startX: event.clientX, startY: event.clientY, offsetX: viewportOffsetX, offsetY: viewportOffsetY };
@@ -3563,8 +3624,8 @@ function bindEvents() {
       imageWheelSaveTimer = setTimeout(() => saveHistory(), 180);
       return;
     }
-    const mapCard = event.target.closest('.widget-map');
-    if (mapCard?.dataset.widgetId === state.selectedWidgetId) return;
+    const mapId = renderedMapIdFromTarget(event.target);
+    if (renderedMapIsActive(mapId)) return;
     event.preventDefault();
     const baseScale = currentCanvasScale(); const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
     viewportScale = Math.max(.22, Math.min(2.4, baseScale * factor));
@@ -3618,6 +3679,7 @@ function bindEvents() {
     if (stagePanState) {
       viewportOffsetX = stagePanState.offsetX + event.clientX - stagePanState.startX;
       viewportOffsetY = stagePanState.offsetY + event.clientY - stagePanState.startY;
+      stagePanState.moved ||= Math.hypot(event.clientX - stagePanState.startX, event.clientY - stagePanState.startY) > 3;
       applyCanvasViewport();
       positionCardInspector();
       return;
@@ -3701,7 +3763,11 @@ function bindEvents() {
       } else renderAll();
       return;
     }
-    if (stagePanState) { stagePanState = null; stageEl.classList.remove('panning'); return; }
+    if (stagePanState) {
+      const finished = stagePanState; stagePanState = null; stageEl.classList.remove('panning');
+      if (finished.mapId && !finished.moved) { const widget = renderedMapWidgets().find((item) => item.id === finished.mapId); if (widget) selectRenderedMapWidget(widget); }
+      return;
+    }
     clearTimeout(touchHoldTimer);
     if (touchState) { touchState = null; return; }
     if (!dragState) return;
