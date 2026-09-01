@@ -53,6 +53,19 @@ const defaultWidgets = [
   { id: 'default-image', type: 'image', x: 3, y: 3, w: 2, h: 3, settings: { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'bottom' } },
 ];
 
+const defaultCalqueWidgets = [
+  { id: 'calque-default-stack', type: 'stack', x: .3303157895, y: .4994152047, w: 2, h: 1, settings: { direction: 'up', duration: 2.5, activeIndex: 0, children: [
+    { id: 'calque-default-featured', type: 'featured', x: 0, y: 0, w: 2, h: 1, appearance: 'dark', settings: { flightIds: [], airportLabelMode: 'both', showRemark: true, showTags: true, title: '' } },
+    { id: 'calque-default-summary', type: 'summary', x: 0, y: 0, w: 2, h: 1, appearance: 'dark', settings: { metrics: ['distance', 'duration'] } },
+  ] } },
+  { id: 'calque-default-image', type: 'image', x: 2.6725146199, y: .4994152047, w: 2, h: 1, appearance: 'dark', settings: { imageData: '', imagePreviewData: '', imageScale: 1, imageOffsetX: 0, imageOffsetY: 0, note: '', notePosition: 'top' } },
+  { id: 'calque-default-map', type: 'map', x: 3.6725146199, y: 5.6030409357, w: 1, h: 1, appearance: 'light', settings: { airportLabelMode: 'chinese', airportNameplateMode: 'self', highlightRoutes: '', mapView: { center: [21.0334593821, 111.3500909358], zoom: 4.5 } } },
+];
+
+const defaultCanvas = APP_ID === 'calque'
+  ? { cols: 5, rows: 7, theme: 'dark', accent: '#db4f8a', font: 'serif', scale: 3, locked: false, originReady: true, stackDirection: 'up', motionCycleSeconds: 9 }
+  : { cols: 5, rows: 7, theme: 'dark', accent: '#1677c8', font: 'serif', scale: 3, locked: false, originReady: true, stackDirection: 'up', motionCycleSeconds: 9 };
+
 const textFontOptions = [
   ['noto-sans', 'Noto Sans SC', '"Noto Sans SC","Microsoft YaHei",sans-serif'],
   ['noto-serif', 'Noto Serif SC', '"Noto Serif SC","Songti SC",serif'],
@@ -87,8 +100,8 @@ const state = {
   tags: structuredClone(defaultTags),
   airports: { ...airportFallback },
   filters: { start: '', end: '', airlines: [], aircraft: [], airlineMode: 'all', aircraftMode: 'all', tags: [] },
-  canvas: { cols: 5, rows: 7, theme: 'dark', accent: '#1677c8', font: 'serif', scale: 3, locked: false, originReady: true, stackDirection: 'up', motionCycleSeconds: 9 },
-  widgets: structuredClone(defaultWidgets),
+  canvas: structuredClone(defaultCanvas),
+  widgets: structuredClone(APP_ID === 'calque' ? defaultCalqueWidgets : defaultWidgets),
   selectedWidgetId: null,
   history: [],
   historyIndex: -1,
@@ -135,7 +148,7 @@ const routeMapTimers = new Set();
 const retiredMapTimers = new Set();
 const imagePreviewJobs = new Set();
 let calqueBackgroundEditing = false;
-const defaultCalqueMedia = { mode: 'route', imageData: '', imagePreviewData: '', imageName: '', imageWidth: 0, imageHeight: 0, imagePreviewWidth: 0, imagePreviewHeight: 0, mapSettings: { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '', notePosition: 'bottom-left', note: '' } };
+const defaultCalqueMedia = { mode: 'route', imageData: '', imagePreviewData: '', imageName: '', imageWidth: 0, imageHeight: 0, imagePreviewWidth: 0, imagePreviewHeight: 0, mapSettings: { airportLabelMode: 'chinese', airportNameplateMode: 'self', highlightRoutes: '', notePosition: 'bottom-left', note: '', mapView: { center: [20.8593364082, 111.3500909358], zoom: 5.5 } } };
 let calqueMedia = structuredClone(defaultCalqueMedia);
 let calqueBackgroundImageJob = 0;
 let calqueBackgroundPreviewJob = '';
@@ -3389,14 +3402,24 @@ function bindEvents() {
     renderAll();
     showToast('已清空所有航班数据。');
   });
+  $('#download-layout').addEventListener('click', async () => {
+    const filename = 'flight-canvas-layout.flightcanvas.json';
+    const destination = await chooseExportDestination(filename, 'Flight Canvas 布局', 'application/json', '.json');
+    if (destination.cancelled) return;
+    try {
+      const blob = new Blob([JSON.stringify(layoutSnapshot(), null, 2)], { type: 'application/json' });
+      await saveExportBlob(blob, filename, destination.handle);
+      showToast('布局已导出，不包含航班、标签和个人图片。');
+    } catch { showToast('布局导出失败。'); }
+  });
   $('#download-project').addEventListener('click', async () => {
     const filename = 'flight-canvas-project.flightcanvas.json';
     const destination = await chooseExportDestination(filename, 'Flight Canvas 项目', 'application/json', '.json');
     if (destination.cancelled) return;
     try {
-      const blob = new Blob([JSON.stringify({ version: 1, ...projectSnapshot() }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ fileType: 'flight-canvas-project', version: 1, ...projectSnapshot() }, null, 2)], { type: 'application/json' });
       await saveExportBlob(blob, filename, destination.handle);
-      showToast('本地项目已导出。');
+      showToast('完整项目已导出，其中包含个人航班数据。');
     } catch { showToast('本地项目导出失败。'); }
   });
   $('#open-card-picker').addEventListener('click', openCardPicker);
@@ -3860,11 +3883,12 @@ async function importFile(file) {
   if (!file) return;
   const replacingDemo = state.isDemo;
   const previousTags = replacingDemo ? structuredClone(state.tags) : null;
-  if (replacingDemo) state.tags = [];
+  let clearedDemoTags = false;
   try {
     const filename = file.name.toLowerCase();
     if (filename.endsWith('.xls') || filename.endsWith('.xlsx')) {
       if (!window.XLSX) throw new Error('表格解析组件尚未加载，请检查网络后重试。');
+      if (replacingDemo) { state.tags = []; clearedDemoTags = true; }
       const workbook = window.XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' }).map((row) => row.map((cell) => String(cell ?? '').trim()));
@@ -3873,15 +3897,19 @@ async function importFile(file) {
       const text = await file.text();
       if (filename.endsWith('.json') || filename.endsWith('.flightcanvas')) {
         const data = JSON.parse(text);
+        if (data?.fileType === 'flight-canvas-layout' && data.canvas && Array.isArray(data.widgets)) {
+          applyLayoutState(data); saveHistory(); renderAll(); showToast('布局已导入，当前航班和标签保持不变。'); return;
+        }
         if (data?.canvas && Array.isArray(data.widgets) && Array.isArray(data.flights)) {
           applyProjectState(data); saveHistory(); renderAll(); showToast('本地项目已导入。'); return;
         }
+        if (replacingDemo) { state.tags = []; clearedDemoTags = true; }
         imported = Array.isArray(data) ? data : data.flights;
         if (!Array.isArray(imported)) throw new Error('JSON 需要是航班数组，或是完整的本地项目文件。');
         const nonBlankFlights = imported.filter((flight) => flight && typeof flight === 'object' && Object.values(flight).some((value) => String(value ?? '').trim()));
         imported = nonBlankFlights.filter(validImportedFlight).map((flight, index) => ({ id: `json-${Date.now()}-${index}`, enabled: true, tagIds: [], ...flight, date: normalizeFlightDate(flight.date), originIata: String(flight.originIata || '').trim().toUpperCase(), destinationIata: String(flight.destinationIata || '').trim().toUpperCase(), distanceKm: Number(flight.distanceKm) || calculateDistance(flight.originIata, flight.destinationIata) }));
         lastImportSkippedRows = nonBlankFlights.length - imported.length;
-      } else imported = csvToFlights(text);
+      } else { if (replacingDemo) { state.tags = []; clearedDemoTags = true; } imported = csvToFlights(text); }
     }
     if (!imported.length) throw new Error('没有识别到有效航班。');
     const existingFlights = state.isDemo ? [] : dedupeFlights(state.flights);
@@ -3911,7 +3939,7 @@ async function importFile(file) {
       return { ...flight, id };
     });
     state.flights = [...existingFlights, ...importedFlights]; state.isDemo = false; state.filters = defaultFilters(); saveHistory(); renderAll(); showToast(`已追加 ${importedFlights.length} 条航班，当前共 ${state.flights.length} 条${lastImportSkippedRows ? `，已跳过 ${lastImportSkippedRows} 条不完整记录` : ''}${lastImportDuplicateRows ? `，已跳过 ${lastImportDuplicateRows} 条重复数据` : ''}。`);
-  } catch (error) { if (replacingDemo) state.tags = previousTags; showToast(error.message || '导入失败。'); }
+  } catch (error) { if (clearedDemoTags) state.tags = previousTags; showToast(error.message || '导入失败。'); }
 }
 
 async function loadProjectLogos() {
@@ -4201,6 +4229,46 @@ async function createMovBlob() {
 
 function projectSnapshot() {
   return { schemaVersion: 3, appId: APP_ID, canvasMode: APP_CONFIG.canvasMode || 'grid', isDemo: state.isDemo, flights: state.flights, tags: state.tags, filters: state.filters, canvas: { ...state.canvas, motionCycleSeconds }, widgets: state.widgets, selectedWidgetId: state.selectedWidgetId, calqueMedia: structuredClone(calqueMedia) };
+}
+
+const layoutPrivateSettingKeys = new Set(['imageData', 'imagePreviewData', 'imageUrl', 'exportImageData', 'exportMapSnapshot', 'exportRouteHighlights', 'flightIds', 'text', 'title', 'note', 'highlightRoutes']);
+
+function layoutWidgetSnapshot(widget) {
+  const settings = {};
+  Object.entries(widget.settings || {}).forEach(([key, value]) => {
+    if (layoutPrivateSettingKeys.has(key)) return;
+    settings[key] = key === 'children' ? (value || []).map(layoutWidgetSnapshot) : structuredClone(value);
+  });
+  return { id: widget.id, type: widget.type, x: widget.x, y: widget.y, w: widget.w, h: widget.h, appearance: widget.appearance, settings };
+}
+
+function layoutCalqueMediaSnapshot() {
+  const media = {};
+  Object.entries(calqueMedia || {}).forEach(([key, value]) => {
+    if (['imageData', 'imagePreviewData', 'imageName', 'exportImageData'].includes(key)) return;
+    if (key === 'mapSettings') {
+      media.mapSettings = Object.fromEntries(Object.entries(value || {}).filter(([setting]) => !layoutPrivateSettingKeys.has(setting)).map(([setting, settingValue]) => [setting, structuredClone(settingValue)]));
+    } else media[key] = structuredClone(value);
+  });
+  return media;
+}
+
+function layoutSnapshot() {
+  return { fileType: 'flight-canvas-layout', version: 1, schemaVersion: 3, appId: APP_ID, canvasMode: APP_CONFIG.canvasMode || 'grid', canvas: { ...state.canvas, motionCycleSeconds }, widgets: state.widgets.map(layoutWidgetSnapshot), selectedWidgetId: null, calqueMedia: layoutCalqueMediaSnapshot() };
+}
+
+function applyLayoutState(layout) {
+  if (!layout?.canvas || !Array.isArray(layout.widgets)) throw new Error('这不是有效的 Flight Canvas 布局文件。');
+  const current = projectSnapshot();
+  const incomingMedia = layout.calqueMedia || {};
+  const keepCurrentImage = incomingMedia.mode === 'image' && calqueMedia.mode === 'image';
+  const mergedMedia = {
+    ...structuredClone(defaultCalqueMedia),
+    ...incomingMedia,
+    ...(keepCurrentImage ? { imageData: calqueMedia.imageData || '', imagePreviewData: calqueMedia.imagePreviewData || '', imageName: calqueMedia.imageName || '', imageWidth: calqueMedia.imageWidth || 0, imageHeight: calqueMedia.imageHeight || 0, imagePreviewWidth: calqueMedia.imagePreviewWidth || 0, imagePreviewHeight: calqueMedia.imagePreviewHeight || 0 } : {}),
+    mapSettings: { ...defaultCalqueMedia.mapSettings, ...(incomingMedia.mapSettings || {}) },
+  };
+  applyProjectState({ ...current, canvas: layout.canvas, widgets: layout.widgets, selectedWidgetId: null, calqueMedia: mergedMedia });
 }
 
 window.__flightCanvasExactExport = {
