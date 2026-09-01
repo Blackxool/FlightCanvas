@@ -804,9 +804,10 @@ function applyAdaptiveAirportNameplateShape(marker) {
   const tooltip = marker.getTooltip()?.getElement();
   if (!tooltip?.classList.contains('airport-nameplate-trapezoid')) return;
   const lines = [...tooltip.querySelectorAll('.airport-nameplate-line')];
-  if (lines.length < 2) return;
+  if (!lines.length) return;
   const lineWidths = lines.slice(0, 2).map((line) => Math.max(1, line.offsetWidth));
-  const horizontalPadding = 7; const strokeInset = 1;
+  if (lineWidths.length === 1) lineWidths.push(lineWidths[0]);
+  const horizontalPadding = 6; const strokeInset = 1;
   const width = Math.ceil(Math.max(...lineWidths) + horizontalPadding * 2 + strokeInset * 2); const height = Math.ceil(tooltip.offsetHeight + strokeInset * 2);
   let topWidth = Math.min(width - strokeInset * 2, lineWidths[0] + horizontalPadding * 2); let bottomWidth = Math.min(width - strokeInset * 2, lineWidths[1] + horizontalPadding * 2);
   const maximumEdgeDifference = Math.max(8, (height - strokeInset * 2) * .8);
@@ -834,6 +835,17 @@ function applyAdaptiveAirportNameplateShape(marker) {
   tooltip.dataset.nameplateStrokeInset = String(strokeInset / width);
   tooltip.dataset.nameplateFill = fill;
   tooltip.dataset.nameplateStroke = stroke;
+}
+
+function revealAirportNameplate(marker, adaptiveShape = false, attempt = 0) {
+  const tooltip = marker.getTooltip()?.getElement();
+  if (!tooltip) {
+    if (attempt < 3) requestAnimationFrame(() => revealAirportNameplate(marker, adaptiveShape, attempt + 1));
+    return;
+  }
+  if (adaptiveShape) applyAdaptiveAirportNameplateShape(marker);
+  tooltip.classList.remove('airport-nameplate-pending');
+  tooltip.classList.add('airport-nameplate-ready');
 }
 
 function parseFlightMinutes(value) {
@@ -1487,10 +1499,14 @@ function initializeRouteMaps() {
         const direction = selfNameplate ? 'center' : 'top';
         const offset = selfNameplate ? [0, 0] : [0, -5];
         const shape = selfNameplate && airportLabelMode !== 'iata' ? 'trapezoid' : 'capsule';
-        marker.bindTooltip(selfNameplate ? airportNameplateMarkup(code, airportLabelMode) : escapeHtml(formatAirportLabel(code, airportLabelMode)), { permanent: true, direction, offset, className: `airport-tooltip airport-nameplate-${selfNameplate ? 'self' : 'hanging'} airport-nameplate-${shape}`, opacity: 1 });
+        marker.bindTooltip(selfNameplate ? airportNameplateMarkup(code, airportLabelMode) : escapeHtml(formatAirportLabel(code, airportLabelMode)), { permanent: true, direction, offset, className: `airport-tooltip airport-nameplate-${selfNameplate ? 'self' : 'hanging'} airport-nameplate-${shape} airport-nameplate-pending`, opacity: 1 });
       }
       marker.addTo(map);
-      if (selfNameplate && airportLabelMode !== 'iata') requestAnimationFrame(() => applyAdaptiveAirportNameplateShape(marker));
+      if (airportNameplateMode !== 'none') {
+        const adaptiveShape = selfNameplate && airportLabelMode !== 'iata';
+        if (adaptiveShape) requestAnimationFrame(() => revealAirportNameplate(marker, true));
+        else revealAirportNameplate(marker);
+      }
     });
     const savedView = widget.settings?.mapView;
     if (savedView) map.setView(savedView.center, savedView.zoom);
@@ -2940,7 +2956,7 @@ function drawMapTooltip(context, tooltip, mapBox, canvasScale) {
   } else {
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) / canvasScale}px ${style.fontFamily}`;
     context.textAlign = heatmapLabel ? 'center' : 'left';
-    context.fillText(tooltip.textContent.trim(), heatmapLabel ? box.x + box.width / 2 : box.x + 5 / canvasScale, box.y + box.height / 2);
+    context.fillText(tooltip.textContent.trim(), heatmapLabel ? box.x + box.width / 2 : box.x + 4 / canvasScale, box.y + box.height / 2);
   }
   context.textAlign = 'start';
 }
