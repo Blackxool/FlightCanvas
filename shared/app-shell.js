@@ -1,4 +1,4 @@
-import { initUploadButton } from './upload-button.js?v=20260901-sky-dropzone';
+import { initUploadButton } from './upload-button.js?v=20260901-concentric-image-dropzone';
 
 const config = window.FLIGHT_CANVAS_CONFIG || { appId: 'sillage', projectName: 'Sillage du Ciel', canvasMode: 'grid', logoMode: 'svg', features: {} };
 document.documentElement.classList.add('flight-canvas-loading');
@@ -57,10 +57,7 @@ if (config.canvasMode === 'freeform' && config.features?.backgroundMedia !== fal
     onFile: (file, inferredName) => {
       if (!file) return;
       const imageName = file.name || inferredName || '';
-      window.dispatchEvent(new CustomEvent('calque-media-change', { detail: { mode: 'image', imageName } }));
-      const reader = new FileReader();
-      reader.onload = () => window.dispatchEvent(new CustomEvent('calque-media-change', { detail: { mode: 'image', imageData: reader.result, imageName } }));
-      reader.readAsDataURL(file);
+      window.dispatchEvent(new CustomEvent('calque-background-image-file', { detail: { file, imageName } }));
     }
   });
   const syncRouteSettings = (media) => {
@@ -115,7 +112,7 @@ try {
   await loadScript('../assets/minimal_basemap.js');
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   await loadScript('../assets/html-to-image.js');
-  await import('./runtime.js?v=20260901-media-panel-spacing');
+  await import('./runtime.js?v=20260901-calque-image-preview');
   await window.__flightCanvasInitialization;
 } finally {
   document.documentElement.classList.remove('flight-canvas-loading');

@@ -135,8 +135,10 @@ const routeMapTimers = new Set();
 const retiredMapTimers = new Set();
 const imagePreviewJobs = new Set();
 let calqueBackgroundEditing = false;
-const defaultCalqueMedia = { mode: 'route', imageData: '', imageName: '', mapSettings: { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '', notePosition: 'bottom-left', note: '' } };
+const defaultCalqueMedia = { mode: 'route', imageData: '', imagePreviewData: '', imageName: '', imageWidth: 0, imageHeight: 0, imagePreviewWidth: 0, imagePreviewHeight: 0, mapSettings: { airportLabelMode: 'both', airportNameplateMode: 'hanging', highlightRoutes: '', notePosition: 'bottom-left', note: '' } };
 let calqueMedia = structuredClone(defaultCalqueMedia);
+let calqueBackgroundImageJob = 0;
+let calqueBackgroundPreviewJob = '';
 const FREEFORM_AIR_WALL = 0.18;
 let calqueAlignActive = false;
 let calqueSelectedIds = [];
@@ -247,6 +249,22 @@ window.addEventListener('calque-media-change', (event) => {
   if (backgroundSettings) backgroundSettings.dataset.media = calqueMedia.mode;
   renderCanvas();
   persistProject();
+});
+window.addEventListener('calque-background-image-file', async (event) => {
+  if (APP_CONFIG.canvasMode !== 'freeform') return;
+  const file = event.detail?.file; const imageName = event.detail?.imageName || file?.name || '';
+  const job = ++calqueBackgroundImageJob;
+  try {
+    const sources = await imageFileToSources(file, createCalqueBackgroundPreviewData);
+    if (job !== calqueBackgroundImageJob) return;
+    calqueMedia = { ...calqueMedia, mode: 'image', imageName, imageData: sources.original, imagePreviewData: sources.preview, imageWidth: sources.width, imageHeight: sources.height, imagePreviewWidth: sources.previewWidth, imagePreviewHeight: sources.previewHeight };
+    Object.assign(calqueMedia.mapSettings, { imageScale: 1, imageOffsetX: 0, imageOffsetY: 0 });
+    document.documentElement.dataset.calqueMediaMode = 'image'; document.documentElement.dataset.calqueImageName = imageName;
+    window.__calqueMediaState = { ...structuredClone(calqueMedia) };
+    window.dispatchEvent(new CustomEvent('calque-media-restored', { detail: window.__calqueMediaState }));
+    saveHistory(); renderAll();
+    showToast(`底图预览已优化至 ${(sources.previewBytes / 1024).toFixed(0)} KB，导出仍使用原图。`);
+  } catch (error) { if (job === calqueBackgroundImageJob) showToast(error.message || '图片读取失败。'); }
 });
 window.addEventListener('calque-background-editing', (event) => {
   if (APP_CONFIG.canvasMode !== 'freeform') return;
@@ -840,6 +858,7 @@ function renderAll() {
   renderCanvas();
   fitCanvas();
   scheduleMissingImagePreviews();
+  scheduleMissingCalqueBackgroundPreview();
 }
 
 function setInert(selector, inert) {
@@ -1104,7 +1123,7 @@ function renderCanvas() {
   const calqueBackgroundStyle = widgetAppearanceStyle(calqueBackgroundWidgetState);
   const calqueBackground = APP_CONFIG.canvasMode !== 'freeform' ? ''
     : calqueMedia.mode === 'image' && calqueMedia.imageData
-      ? `<div class="calque-background-layer calque-background-image"><img src="${escapeHtml(calqueMedia.imageData)}" alt="" draggable="false" /></div>`
+      ? `<div class="calque-background-layer calque-background-image"><img src="${escapeHtml(document.body.classList.contains('exact-export-capture') ? calqueMedia.imageData : calqueMedia.imagePreviewData || calqueMedia.imageData)}" alt="" draggable="false" /></div>`
       : `<div class="calque-background-layer calque-background-route" style="${calqueBackgroundStyle}">${renderMap(calqueBackgroundWidgetState, visibleFlights())}</div>`;
   canvasEl.innerHTML = `${calqueBackground}${state.widgets.map((widget) => renderWidget(widget)).join('')}`;
   applyCalqueBackgroundImageTransform();
@@ -2721,6 +2740,7 @@ async function exportMovToFile(handle) {
     clearExportImages(state.widgets);
     document.body.classList.remove('exact-export-capture');
     hideMotionPreview(true);
+    renderCanvas();
   }
 }
 
@@ -2760,6 +2780,7 @@ async function createMovBlobLegacy() {
   } finally {
     clearExportImages(state.widgets);
     document.body.classList.remove('exact-export-capture');
+    renderCanvas();
   }
 
   setMotionExportProgress(.93, '正在封装 MOV…');
@@ -3004,6 +3025,7 @@ async function createPngBlob() {
   } finally {
     clearExportImages(state.widgets);
     document.body.classList.remove('exact-export-capture');
+    renderCanvas();
   }
 }
 
@@ -3086,6 +3108,18 @@ async function createImagePreviewData(source) {
   return { data: await blobToDataUrl(preview), bytes: preview.size, width: image.naturalWidth, height: image.naturalHeight };
 }
 
+async function createCalqueBackgroundPreviewData(source) {
+  const image = await loadImageSource(source);
+  const requiredWidth = Math.max(1, state.canvas.cols * UNIT); const requiredHeight = Math.max(1, state.canvas.rows * UNIT);
+  const scale = Math.min(1, Math.max(requiredWidth / Math.max(1, image.naturalWidth), requiredHeight / Math.max(1, image.naturalHeight)));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  let quality = .82; let preview = await canvasToWebpBlob(canvas, quality);
+  while (preview.size > 640 * 1024 && quality > .46) { quality -= .08; preview = await canvasToWebpBlob(canvas, quality); }
+  return { data: await blobToDataUrl(preview), bytes: preview.size, width: image.naturalWidth, height: image.naturalHeight, previewWidth: canvas.width, previewHeight: canvas.height };
+}
+
 function allImageWidgets() {
   return imageWidgetsIn(state.widgets);
 }
@@ -3106,19 +3140,33 @@ function scheduleMissingImagePreviews() {
   });
 }
 
+function scheduleMissingCalqueBackgroundPreview() {
+  const source = calqueMedia.imageData;
+  const imageWidth = Number(calqueMedia.imageWidth) || 0; const imageHeight = Number(calqueMedia.imageHeight) || 0;
+  const requiredScale = imageWidth > 0 && imageHeight > 0 ? Math.min(1, Math.max(state.canvas.cols * UNIT / imageWidth, state.canvas.rows * UNIT / imageHeight)) : 1;
+  const previewLargeEnough = calqueMedia.imagePreviewData && Number(calqueMedia.imagePreviewWidth) >= Math.round(imageWidth * requiredScale) && Number(calqueMedia.imagePreviewHeight) >= Math.round(imageHeight * requiredScale);
+  if (!isFreeformCanvas() || calqueMedia.mode !== 'image' || !source?.startsWith('data:image/') || previewLargeEnough || calqueBackgroundPreviewJob === source) return;
+  calqueBackgroundPreviewJob = source;
+  createCalqueBackgroundPreviewData(source).then((preview) => {
+    if (calqueMedia.imageData !== source) return;
+    calqueMedia.imagePreviewData = preview.data; calqueMedia.imageWidth = preview.width; calqueMedia.imageHeight = preview.height; calqueMedia.imagePreviewWidth = preview.previewWidth; calqueMedia.imagePreviewHeight = preview.previewHeight;
+    renderCanvas(); persistProject();
+  }).catch(() => { /* 旧背景图仍可直接显示，不阻塞项目加载。 */ }).finally(() => { if (calqueBackgroundPreviewJob === source) calqueBackgroundPreviewJob = ''; });
+}
+
 async function waitForOriginalImages() {
-  const sources = [...new Set(allImageWidgets().map((widget) => widget.settings?.imageData || widget.settings?.imageUrl).filter(Boolean))];
+  const sources = [...new Set([...allImageWidgets().map((widget) => widget.settings?.imageData || widget.settings?.imageUrl), isFreeformCanvas() && calqueMedia.mode === 'image' ? calqueMedia.imageData : ''].filter(Boolean))];
   await Promise.all(sources.map((source) => loadImageSource(source).catch(() => null)));
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
-async function imageFileToSources(file) {
+async function imageFileToSources(file, previewFactory = createImagePreviewData) {
   if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('请选择 PNG、JPEG 或 WebP 图片。');
   if (file.size > 50 * 1024 * 1024) throw new Error('图片不能超过 50 MB。');
   const original = await blobToDataUrl(file); const objectUrl = URL.createObjectURL(file);
   try {
-    const preview = await createImagePreviewData(objectUrl);
-    return { original, preview: preview.data, previewBytes: preview.bytes, width: preview.width, height: preview.height };
+    const preview = await previewFactory(objectUrl);
+    return { original, preview: preview.data, previewBytes: preview.bytes, width: preview.width, height: preview.height, previewWidth: preview.previewWidth || preview.width, previewHeight: preview.previewHeight || preview.height };
   } finally { URL.revokeObjectURL(objectUrl); }
 }
 

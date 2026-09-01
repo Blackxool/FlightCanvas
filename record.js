@@ -759,6 +759,11 @@ async function initialize() {
   } catch { $('#save-state').textContent = '本次会话未保存'; }
   renderTagEditor();
   renderRecords();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  document.documentElement.classList.remove('record-loading');
 }
 
-initialize();
+initialize().catch((error) => {
+  document.documentElement.classList.remove('record-loading');
+  console.error('Record initialization failed.', error);
+});

@@ -13,7 +13,7 @@ export function initUploadButton(host, options = {}) {
     .replaceAll('body[data-theme="dark"]', '.upload-button-root[data-theme="dark"]')
     .replaceAll('html:has(body.embed-mode), html.embed-mode, body.embed-mode', '.upload-button-root')
     .replaceAll('body.embed-mode', '.upload-button-root');
-  style.textContent += '\n.upload-button-root .demo{--drop-size:58px;--drop-radius:12px;--drop-pad:5px;--plus-size:30px;} .upload-button-root .loaded-label{display:none!important;} .upload-button-root .route-copy h1,.upload-button-root .file-name-line strong,.upload-button-root .file-dimensions,.upload-button-root .reselect{font-size:14px!important;font-weight:700!important;}';
+  style.textContent += '\n.upload-button-root .demo{--drop-size:58px;--drop-radius:12px;--drop-pad:5px;--plus-size:30px;} .upload-button-root .plane-content{padding-top:8px;padding-bottom:8px;padding-left:8px;} .upload-button-root .loaded-label{display:none!important;} .upload-button-root .route-copy h1,.upload-button-root .file-name-line strong,.upload-button-root .file-dimensions,.upload-button-root .reselect{font-size:14px!important;font-weight:700!important;}';
   shadow.replaceChildren(style);
   const root = doc.createElement('div');
   root.className = 'upload-button-root embed-mode';
