@@ -599,7 +599,7 @@ function widgetAppearanceStyle(widget) {
   if (widget.type === 'map') return `--map-tooltip-bg:${background}b8;--map-tooltip-fg:${foreground};`;
   if (widget.type === 'heatmap') return '';
   const accentContrast = foreground === '#ffffff' ? '#000000' : '#ffffff';
-  return `--highlight-bg:${background};--highlight-fg:${foreground};--accent:${foreground};--accent-rgb:${hexToRgb(foreground)};--accent-contrast:${accentContrast};`;
+  return `--highlight-bg:${background}cc;--highlight-fg:${foreground};--accent:${foreground};--accent-rgb:${hexToRgb(foreground)};--accent-contrast:${accentContrast};`;
 }
 
 function normalizeFlightDate(value) {

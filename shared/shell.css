@@ -1446,7 +1446,7 @@ body.calque-background-editing .canvas-preview.theme-light .calque-media-choice.
 }
 
 /* One glass-fill scale for every card shell in both canvas modes. */
-:root { --card-light-surface:rgba(255,255,255,.78); --card-dark-surface:rgba(28,28,30,.82); }
+:root { --card-light-surface:rgba(255,255,255,.72); --card-dark-surface:rgba(28,28,30,.82); }
 .design-canvas.theme-light { --widget-surface:var(--card-light-surface); }
 .design-canvas.theme-dark { --widget-surface:var(--card-dark-surface); }
 .design-canvas .widget.appearance-light,
@@ -1460,6 +1460,8 @@ body.calque-background-editing .canvas-preview.theme-light .calque-media-choice.
 .widget-stack:not(.stack-expanded) .stack-shell { background:transparent; }
 .stack-expanded-shell { background:transparent; }
 .stack-child-card,.stack-motion-card { backdrop-filter:blur(22px) saturate(150%); -webkit-backdrop-filter:blur(22px) saturate(150%); }
+.widget-featured .flight-card-mini { background:transparent; }
+.trend-card[data-card-layout="compact"] { padding:14px 15px 12px; }
 
 /* Match the import card: a light canvas uses a light veil over the shared
    colour flow, while dark and dark-system canvases retain the dark veil. */
