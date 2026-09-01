@@ -779,7 +779,7 @@ function applyAdaptiveAirportNameplateShape(marker) {
   const computed = getComputedStyle(tooltip);
   const fill = computed.backgroundColor || 'rgba(255,255,255,.82)';
   const stroke = tooltip.closest('.route-map-dark') ? '#f5f5f7' : '#202124';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path fill="${fill}" stroke="${stroke}" stroke-width="1.5" vector-effect="non-scaling-stroke" d="${path}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path fill="${fill}" stroke="${stroke}" stroke-width="1" vector-effect="non-scaling-stroke" d="${path}"/></svg>`;
   const background = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   tooltip.style.width = `${width}px`;
   tooltip.style.height = `${height}px`;
@@ -2824,7 +2824,7 @@ function drawMapTooltip(context, tooltip, mapBox, canvasScale) {
     context.fill();
     if (selfNameplate) {
       context.strokeStyle = tooltip.dataset.nameplateStroke || (tooltip.closest('.route-map-dark') ? '#f5f5f7' : '#202124');
-      context.lineWidth = 1.5 / canvasScale;
+      context.lineWidth = 1 / canvasScale;
       context.stroke();
     }
   }
