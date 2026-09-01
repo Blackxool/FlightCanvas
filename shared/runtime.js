@@ -1427,9 +1427,12 @@ function initializeRouteMaps() {
       const locationMode = widget.settings?.heatmapLocationMode === 'city' ? 'city' : 'airport';
       const airports = heatmapAirportData(flights, locationMode);
       const labelMode = widget.settings?.airportLabelMode || 'both';
+      const labelPane = `heatmap-labels-${String(widget.id).replace(/[^a-z0-9_-]/gi, '-')}`;
+      if (!map.getPane(labelPane)) map.createPane(labelPane);
+      map.getPane(labelPane).style.zIndex = '1200'; map.getPane(labelPane).style.pointerEvents = 'none';
       airports.forEach((airport) => {
         window.L.circleMarker(airport.point, { radius: 1, opacity: 0, fillOpacity: 0, interactive: false })
-          .bindTooltip(escapeHtml(locationMode === 'city' ? airport.label : formatAirportLabel(airport.code, labelMode)), { permanent: true, direction: 'center', offset: [0, 0], className: 'heatmap-airport', opacity: 1 })
+          .bindTooltip(escapeHtml(locationMode === 'city' ? airport.label : formatAirportLabel(airport.code, labelMode)), { permanent: true, direction: 'center', offset: [0, 0], pane: labelPane, className: 'heatmap-airport', opacity: 1 })
           .addTo(map);
       });
       const savedView = widget.settings?.mapView;
