@@ -3389,6 +3389,16 @@ function bindEvents() {
     renderAll();
     showToast('已清空所有航班数据。');
   });
+  $('#download-layout').addEventListener('click', async () => {
+    const filename = 'flight-canvas-layout.flightcanvas.json';
+    const destination = await chooseExportDestination(filename, 'Flight Canvas 布局', 'application/json', '.json');
+    if (destination.cancelled) return;
+    try {
+      const blob = new Blob([JSON.stringify({ version: 1, ...emptyProjectSnapshot() }, null, 2)], { type: 'application/json' });
+      await saveExportBlob(blob, filename, destination.handle);
+      showToast('布局已导出，可通过现有导入入口直接导入。');
+    } catch { showToast('布局导出失败。'); }
+  });
   $('#download-project').addEventListener('click', async () => {
     const filename = 'flight-canvas-project.flightcanvas.json';
     const destination = await chooseExportDestination(filename, 'Flight Canvas 项目', 'application/json', '.json');
@@ -3396,7 +3406,7 @@ function bindEvents() {
     try {
       const blob = new Blob([JSON.stringify({ version: 1, ...projectSnapshot() }, null, 2)], { type: 'application/json' });
       await saveExportBlob(blob, filename, destination.handle);
-      showToast('本地项目已导出。');
+      showToast('完整项目已导出，其中包含个人数据。');
     } catch { showToast('本地项目导出失败。'); }
   });
   $('#open-card-picker').addEventListener('click', openCardPicker);
@@ -3874,7 +3884,7 @@ async function importFile(file) {
       if (filename.endsWith('.json') || filename.endsWith('.flightcanvas')) {
         const data = JSON.parse(text);
         if (data?.canvas && Array.isArray(data.widgets) && Array.isArray(data.flights)) {
-          applyProjectState(data); saveHistory(); renderAll(); showToast('本地项目已导入。'); return;
+          applyProjectState(data); saveHistory(); renderAll(); showToast(data.fileType === 'layout' ? '布局已导入。' : '本地项目已导入。'); return;
         }
         imported = Array.isArray(data) ? data : data.flights;
         if (!Array.isArray(imported)) throw new Error('JSON 需要是航班数组，或是完整的本地项目文件。');
@@ -4201,6 +4211,22 @@ async function createMovBlob() {
 
 function projectSnapshot() {
   return { schemaVersion: 3, appId: APP_ID, canvasMode: APP_CONFIG.canvasMode || 'grid', isDemo: state.isDemo, flights: state.flights, tags: state.tags, filters: state.filters, canvas: { ...state.canvas, motionCycleSeconds }, widgets: state.widgets, selectedWidgetId: state.selectedWidgetId, calqueMedia: structuredClone(calqueMedia) };
+}
+
+function emptyProjectSnapshot() {
+  const privateSettings = new Set(['exportMapSnapshot', 'exportRouteHighlights', 'flightIds', 'text', 'title', 'note', 'highlightRoutes', 'imageData', 'imagePreviewData', 'imageUrl', 'exportImageData', 'imageWidth', 'imageHeight']);
+  const cleanWidget = (widget) => {
+    const settings = {};
+    Object.entries(widget.settings || {}).forEach(([key, value]) => {
+      if (privateSettings.has(key)) return;
+      settings[key] = key === 'children' ? value.map(cleanWidget) : structuredClone(value);
+    });
+    if (widget.type === 'image') Object.assign(settings, { imageScale: 1, imageOffsetX: 0, imageOffsetY: 0 });
+    return { id: widget.id, type: widget.type, x: widget.x, y: widget.y, w: widget.w, h: widget.h, appearance: widget.appearance, settings };
+  };
+  const mapSettings = Object.fromEntries(Object.entries(calqueMedia.mapSettings || {}).filter(([key]) => !privateSettings.has(key)).map(([key, value]) => [key, structuredClone(value)]));
+  const cleanCalqueMedia = { mode: calqueMedia.mode === 'image' ? 'route' : calqueMedia.mode, imageData: '', imagePreviewData: '', imageName: '', imageWidth: 0, imageHeight: 0, imagePreviewWidth: 0, imagePreviewHeight: 0, mapSettings };
+  return { fileType: 'layout', schemaVersion: 3, appId: APP_ID, canvasMode: APP_CONFIG.canvasMode || 'grid', isDemo: true, flights: [], tags: [], filters: defaultFilters(), canvas: { ...state.canvas, motionCycleSeconds }, widgets: state.widgets.map(cleanWidget), selectedWidgetId: null, calqueMedia: cleanCalqueMedia };
 }
 
 window.__flightCanvasExactExport = {
