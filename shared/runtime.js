@@ -194,24 +194,38 @@ function calqueAlignSelectedWidgets() {
   return calqueSelectedIds.map((id) => findWidgetById(id)).filter((widget) => widget && state.widgets.includes(widget));
 }
 
-function distributeCalqueWidgets(widgets, axis, reference) {
-  if (widgets.length < 3) return;
-  const referencePosition = reference?.[axis];
+function distributeCalqueWidgets(widgets, axis) {
+  if (widgets.length < 3) return false;
+  const sizeKey = axis === 'x' ? 'w' : 'h';
   const sorted = [...widgets].sort((a, b) => a[axis] - b[axis]);
   const first = sorted[0];
   const last = sorted.at(-1);
-  const total = last[axis] + last[axis === 'x' ? 'w' : 'h'] - first[axis];
-  const occupied = sorted.reduce((sum, widget) => sum + widget[axis === 'x' ? 'w' : 'h'], 0);
+  const total = last[axis] + last[sizeKey] - first[axis];
+  const occupied = sorted.reduce((sum, widget) => sum + widget[sizeKey], 0);
   const gap = (total - occupied) / Math.max(1, sorted.length - 1);
   let cursor = first[axis];
-  sorted.forEach((widget) => { widget[axis] = cursor; cursor += widget[axis === 'x' ? 'w' : 'h'] + gap; });
-  if (reference && Number.isFinite(referencePosition)) reference[axis] = referencePosition;
+  sorted.forEach((widget) => { widget[axis] = cursor; cursor += widget[sizeKey] + gap; });
+  return true;
+}
+
+function keepCalqueGroupInsideCanvas(widgets, axis) {
+  const sizeKey = axis === 'x' ? 'w' : 'h';
+  const canvasSize = axis === 'x' ? state.canvas.cols : state.canvas.rows;
+  const minimum = Math.min(...widgets.map((widget) => widget[axis]));
+  const maximum = Math.max(...widgets.map((widget) => widget[axis] + widget[sizeKey]));
+  const lowerBound = FREEFORM_AIR_WALL;
+  const upperBound = canvasSize - FREEFORM_AIR_WALL;
+  let shift = minimum < lowerBound ? lowerBound - minimum : maximum > upperBound ? upperBound - maximum : 0;
+  if (maximum - minimum > upperBound - lowerBound) shift = lowerBound - minimum;
+  if (shift) widgets.forEach((widget) => { widget[axis] += shift; });
 }
 
 function applyCalqueAlignment(type) {
   const widgets = calqueAlignSelectedWidgets();
   const reference = findWidgetById(calqueLastSelectedId);
   if (!reference || widgets.length < 2) return;
+  const axis = ['left', 'center-x', 'right', 'distribute-x'].includes(type) ? 'x' : 'y';
+  if (type.startsWith('distribute-') && widgets.length < 3) { showToast('均匀排布至少需要 3 张卡片'); return; }
   widgets.forEach((widget) => {
     if (widget === reference) return;
     if (type === 'left') widget.x = reference.x;
@@ -221,9 +235,9 @@ function applyCalqueAlignment(type) {
     if (type === 'center-y') widget.y = reference.y + (reference.h - widget.h) / 2;
     if (type === 'bottom') widget.y = reference.y + reference.h - widget.h;
   });
-  if (type === 'distribute-y') distributeCalqueWidgets(widgets, 'y', reference);
-  if (type === 'distribute-x') distributeCalqueWidgets(widgets, 'x', reference);
-  widgets.forEach((widget) => { const position = freeformClampPosition(widget, widget.x, widget.y); widget.x = position.x; widget.y = position.y; });
+  if (type === 'distribute-y') distributeCalqueWidgets(widgets, 'y');
+  if (type === 'distribute-x') distributeCalqueWidgets(widgets, 'x');
+  keepCalqueGroupInsideCanvas(widgets, axis);
   saveHistory();
   renderCanvas();
   refreshCalqueAlignmentSelection();
