@@ -3533,7 +3533,8 @@ function bindEvents() {
   });
   canvasEl.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    if (renderedMapIdFromTarget(event.target)) return;
+    const pointerMapId = renderedMapIdFromTarget(event.target);
+    if (renderedMapIsActive(pointerMapId)) return;
     const imageCard = event.target.closest('.widget-image');
     const imageId = imageCard?.dataset.widgetId || imageCard?.dataset.stackChildId;
     const selectedImage = imageId && imageId === state.selectedWidgetId ? findWidgetById(imageId) : null;
@@ -3582,13 +3583,6 @@ function bindEvents() {
         stageEl.setPointerCapture?.(event.pointerId);
         event.preventDefault();
       }
-      return;
-    }
-    const mapId = renderedMapIdFromTarget(event.target);
-    if (mapId) {
-      if (renderedMapIsActive(mapId)) return;
-      stagePanState = { startX: event.clientX, startY: event.clientY, offsetX: viewportOffsetX, offsetY: viewportOffsetY, mapId, moved: false };
-      stageEl.classList.add('panning'); stageEl.setPointerCapture?.(event.pointerId); event.preventDefault();
       return;
     }
     if (findWidgetById(state.selectedWidgetId)?.type === 'image') { event.preventDefault(); return; }
@@ -3679,7 +3673,6 @@ function bindEvents() {
     if (stagePanState) {
       viewportOffsetX = stagePanState.offsetX + event.clientX - stagePanState.startX;
       viewportOffsetY = stagePanState.offsetY + event.clientY - stagePanState.startY;
-      stagePanState.moved ||= Math.hypot(event.clientX - stagePanState.startX, event.clientY - stagePanState.startY) > 3;
       applyCanvasViewport();
       positionCardInspector();
       return;
@@ -3763,11 +3756,7 @@ function bindEvents() {
       } else renderAll();
       return;
     }
-    if (stagePanState) {
-      const finished = stagePanState; stagePanState = null; stageEl.classList.remove('panning');
-      if (finished.mapId && !finished.moved) { const widget = renderedMapWidgets().find((item) => item.id === finished.mapId); if (widget) selectRenderedMapWidget(widget); }
-      return;
-    }
+    if (stagePanState) { stagePanState = null; stageEl.classList.remove('panning'); return; }
     clearTimeout(touchHoldTimer);
     if (touchState) { touchState = null; return; }
     if (!dragState) return;
