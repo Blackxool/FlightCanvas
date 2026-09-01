@@ -1334,15 +1334,16 @@ function routeAirportCodes(flight) {
   return [origin, ...viaCodes, destination].filter((code, index, codes) => code && code !== codes[index - 1]);
 }
 
-function installHeatmapDensityLayer(map, container, airports, color) {
+function installHeatmapDensityLayer(map, pane, airports, color) {
   const canvas = document.createElement('canvas');
   canvas.className = 'heatmap-density-canvas';
-  container.appendChild(canvas);
+  pane.appendChild(canvas);
   let frame = null;
   const redraw = () => {
     frame = null;
     const size = map.getSize();
     if (!size.x || !size.y) return;
+    window.L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
     const pixelRatio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
     canvas.width = Math.round(size.x * pixelRatio); canvas.height = Math.round(size.y * pixelRatio);
     canvas.style.width = `${size.x}px`; canvas.style.height = `${size.y}px`;
@@ -1427,8 +1428,11 @@ function initializeRouteMaps() {
       const locationMode = widget.settings?.heatmapLocationMode === 'city' ? 'city' : 'airport';
       const airports = heatmapAirportData(flights, locationMode);
       const labelMode = widget.settings?.airportLabelMode || 'both';
+      const densityPane = `heatmap-density-${String(widget.id).replace(/[^a-z0-9_-]/gi, '-')}`;
       const labelPane = `heatmap-labels-${String(widget.id).replace(/[^a-z0-9_-]/gi, '-')}`;
+      if (!map.getPane(densityPane)) map.createPane(densityPane);
       if (!map.getPane(labelPane)) map.createPane(labelPane);
+      map.getPane(densityPane).style.zIndex = '450'; map.getPane(densityPane).style.pointerEvents = 'none';
       map.getPane(labelPane).style.zIndex = '1200'; map.getPane(labelPane).style.pointerEvents = 'none';
       airports.forEach((airport) => {
         window.L.circleMarker(airport.point, { radius: 1, opacity: 0, fillOpacity: 0, interactive: false })
@@ -1438,7 +1442,7 @@ function initializeRouteMaps() {
       const savedView = widget.settings?.mapView;
       if (savedView) map.setView(savedView.center, savedView.zoom);
       else fitMapToDefaultView(map, widget, flights);
-      const redrawDensity = installHeatmapDensityLayer(map, container, airports, widget.settings?.highlightColor || state.canvas.accent);
+      const redrawDensity = installHeatmapDensityLayer(map, map.getPane(densityPane), airports, widget.settings?.highlightColor || state.canvas.accent);
       map.on('moveend', () => {
         widget.settings ??= {};
         widget.settings.mapView = { center: [map.getCenter().lat, map.getCenter().lng], zoom: map.getZoom() };

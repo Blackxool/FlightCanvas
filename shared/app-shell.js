@@ -112,7 +112,7 @@ try {
   await loadScript('../assets/minimal_basemap.js?v=20260901-map-label-layer');
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   await loadScript('../assets/html-to-image.js');
-  await import('./runtime.js?v=20260901-map-label-layer');
+  await import('./runtime.js?v=20260901-heatmap-pane-fix');
   await window.__flightCanvasInitialization;
 } finally {
   document.documentElement.classList.remove('flight-canvas-loading');

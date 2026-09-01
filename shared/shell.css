@@ -1465,6 +1465,12 @@ body.calque-background-editing .canvas-preview.theme-light .calque-media-choice.
 .route-map-light,.widget.appearance-light .route-map,.stack-child-card.appearance-light .route-map,.stack-motion-card.appearance-light .route-map,.heatmap-card-light { background:rgba(250,250,248,.52); }
 .route-map-dark,.widget.appearance-dark .route-map,.stack-child-card.appearance-dark .route-map,.stack-motion-card.appearance-dark .route-map,.heatmap-card-dark { background:rgba(9,9,9,.58); }
 .motion-exporting .calque-align-control { display:none!important; }
+.motion-preview-visible .workspace-control-dock,
+.motion-preview-visible #fit-button,
+.motion-preview-visible .calque-align-control,
+.motion-exporting .workspace-control-dock,
+.motion-exporting #fit-button,
+.motion-exporting .calque-align-control { visibility:hidden!important; opacity:0!important; pointer-events:none!important; }
 .trend-card[data-card-layout="compact"] { gap:8px; padding:14px; }
 .trend-card[data-card-layout="compact"] header { gap:8px; }
 .trend-card[data-card-layout="compact"] header strong { font-size:11px; }
