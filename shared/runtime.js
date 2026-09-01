@@ -255,7 +255,7 @@ window.addEventListener('calque-background-image-file', async (event) => {
   const file = event.detail?.file; const imageName = event.detail?.imageName || file?.name || '';
   const job = ++calqueBackgroundImageJob;
   try {
-    const sources = await imageFileToSources(file, createCalqueBackgroundPreviewData);
+    const sources = await imageFileToSources(file, createCalqueBackgroundPreviewData, 200 * 1024 * 1024);
     if (job !== calqueBackgroundImageJob) return;
     calqueMedia = { ...calqueMedia, mode: 'image', imageName, imageData: sources.original, imagePreviewData: sources.preview, imageWidth: sources.width, imageHeight: sources.height, imagePreviewWidth: sources.previewWidth, imagePreviewHeight: sources.previewHeight };
     Object.assign(calqueMedia.mapSettings, { imageScale: 1, imageOffsetX: 0, imageOffsetY: 0 });
@@ -3160,9 +3160,9 @@ async function waitForOriginalImages() {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
-async function imageFileToSources(file, previewFactory = createImagePreviewData) {
+async function imageFileToSources(file, previewFactory = createImagePreviewData, maximumBytes = 50 * 1024 * 1024) {
   if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('请选择 PNG、JPEG 或 WebP 图片。');
-  if (file.size > 50 * 1024 * 1024) throw new Error('图片不能超过 50 MB。');
+  if (file.size > maximumBytes) throw new Error(`图片不能超过 ${Math.round(maximumBytes / 1024 / 1024)} MB。`);
   const original = await blobToDataUrl(file); const objectUrl = URL.createObjectURL(file);
   try {
     const preview = await previewFactory(objectUrl);
