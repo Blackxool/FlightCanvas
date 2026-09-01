@@ -1,4 +1,4 @@
-import { initUploadButton } from './upload-button.js?v=20260901-sky-height';
+import { initUploadButton } from './upload-button.js?v=20260901-sky-dropzone';
 
 const config = window.FLIGHT_CANVAS_CONFIG || { appId: 'sillage', projectName: 'Sillage du Ciel', canvasMode: 'grid', logoMode: 'svg', features: {} };
 document.documentElement.classList.add('flight-canvas-loading');
