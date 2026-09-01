@@ -1399,7 +1399,7 @@ body.calque-background-editing .canvas-preview.theme-light .calque-media-choice.
 .calque-media-choice.expanded > .calque-background-actions {
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:6px;
-  margin:4px;
+  margin:12px 4px 4px;
   max-height:52px;
 }
 .calque-media-choice[data-media="image"].expanded > .calque-background-actions { margin-top:12px; }

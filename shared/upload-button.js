@@ -22,6 +22,8 @@ export function initUploadButton(host, options = {}) {
   root.querySelector('.demo')?.classList.add('embed-mode');
   root.querySelector('.frame-shell')?.classList.add('embed-mode');
   new Function('root', decode(SCRIPT))(root);
+  const fitEmbeddedPlaneSky = () => root.querySelectorAll('#plane-image svg#svg1').forEach((svg) => svg.setAttribute('preserveAspectRatio', 'none'));
+  fitEmbeddedPlaneSky();
   root.addEventListener('upload-button-mode', (event) => options.onModeChange?.(event.detail?.mode));
   root.addEventListener('upload-button-file', (event) => {
     const input = root.querySelector('#file-input');
@@ -55,5 +57,5 @@ export function initUploadButton(host, options = {}) {
       image.src = imageData;
     }
   };
-  return { setTheme: (theme) => root.setTheme?.(theme), setRouteColor: (color) => root.setRouteColor?.(color), setFlightCount, setImageState, destroy: () => host.replaceChildren() };
+  return { setTheme: (theme) => { root.setTheme?.(theme); fitEmbeddedPlaneSky(); }, setRouteColor: (color) => root.setRouteColor?.(color), setFlightCount, setImageState, destroy: () => host.replaceChildren() };
 }

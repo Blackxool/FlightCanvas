@@ -1,4 +1,4 @@
-import { initUploadButton } from './upload-button.js?v=20260828-v2-filename-fix-2';
+import { initUploadButton } from './upload-button.js?v=20260901-sky-height';
 
 const config = window.FLIGHT_CANVAS_CONFIG || { appId: 'sillage', projectName: 'Sillage du Ciel', canvasMode: 'grid', logoMode: 'svg', features: {} };
 document.documentElement.classList.add('flight-canvas-loading');
@@ -115,7 +115,7 @@ try {
   await loadScript('../assets/minimal_basemap.js');
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   await loadScript('../assets/html-to-image.js');
-  await import('./runtime.js?v=20260901-nameplate-panel-height');
+  await import('./runtime.js?v=20260901-media-panel-spacing');
   await window.__flightCanvasInitialization;
 } finally {
   document.documentElement.classList.remove('flight-canvas-loading');
