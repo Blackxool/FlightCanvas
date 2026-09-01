@@ -3389,7 +3389,7 @@ function bindEvents() {
     renderAll();
     showToast('已清空所有航班数据。');
   });
-  $('#download-layout').addEventListener('click', async () => {
+  $('#download-layout')?.addEventListener('click', async () => {
     const filename = 'flight-canvas-layout.flightcanvas.json';
     const destination = await chooseExportDestination(filename, 'Flight Canvas 布局', 'application/json', '.json');
     if (destination.cancelled) return;

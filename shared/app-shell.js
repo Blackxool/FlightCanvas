@@ -13,7 +13,7 @@ async function loadScript(src) {
   });
 }
 
-const response = await fetch('../shared/shell.html?v=20260831-tag-selection-controls');
+const response = await fetch('../shared/shell.html?v=20260901-layout-export', { cache: 'no-store' });
 if (!response.ok) throw new Error(`Shared shell failed: ${response.status}`);
 document.body.innerHTML = (await response.text()).replaceAll('Sillage du Ciel', config.projectName);
 document.body.dataset.canvasMode = config.canvasMode;
@@ -112,7 +112,7 @@ try {
   await loadScript('../assets/minimal_basemap.js?v=20260901-map-label-layer');
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   await loadScript('../assets/html-to-image.js');
-  await import('./runtime.js?v=20260901-heatmap-pane-fix');
+  await import('./runtime.js?v=20260901-layout-export');
   await window.__flightCanvasInitialization;
 } finally {
   document.documentElement.classList.remove('flight-canvas-loading');
