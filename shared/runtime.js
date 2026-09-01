@@ -1122,8 +1122,10 @@ function renderCanvas() {
   const calqueBackgroundWidgetState = calqueBackgroundWidget();
   const calqueBackgroundStyle = widgetAppearanceStyle(calqueBackgroundWidgetState);
   const calqueBackground = APP_CONFIG.canvasMode !== 'freeform' ? ''
-    : calqueMedia.mode === 'image' && calqueMedia.imageData
-      ? `<div class="calque-background-layer calque-background-image"><img src="${escapeHtml(document.body.classList.contains('exact-export-capture') ? calqueMedia.imageData : calqueMedia.imagePreviewData || calqueMedia.imageData)}" alt="" draggable="false" /></div>`
+    : calqueMedia.mode === 'image' && (calqueMedia.imageData || calqueMedia.exportImageData)
+      ? document.body.classList.contains('exact-export-capture') && calqueMedia.exportImageData
+        ? `<div class="calque-background-layer calque-background-image calque-background-image-export"><img src="${escapeHtml(calqueMedia.exportImageData)}" alt="" draggable="false" /></div>`
+        : `<div class="calque-background-layer calque-background-image"><img src="${escapeHtml(calqueMedia.imagePreviewData || calqueMedia.imageData)}" alt="" draggable="false" /></div>`
       : `<div class="calque-background-layer calque-background-route" style="${calqueBackgroundStyle}">${renderMap(calqueBackgroundWidgetState, visibleFlights())}</div>`;
   canvasEl.innerHTML = `${calqueBackground}${state.widgets.map((widget) => renderWidget(widget)).join('')}`;
   applyCalqueBackgroundImageTransform();
@@ -2014,6 +2016,10 @@ function calqueBackgroundImageView() {
 function applyCalqueBackgroundImageTransform() {
   const layer = canvasEl.querySelector('.calque-background-image');
   if (!layer) return;
+  if (layer.classList.contains('calque-background-image-export')) {
+    layer.style.setProperty('--background-image-scale', '1'); layer.style.setProperty('--background-image-offset-x', '0px'); layer.style.setProperty('--background-image-offset-y', '0px');
+    return;
+  }
   const view = calqueBackgroundImageView();
   const image = layer.querySelector('img');
   let x = view.x;
@@ -2035,10 +2041,10 @@ function applyCalqueBackgroundImageTransform() {
 }
 
 function renderImageCard(widget) {
-  const settings = widget.settings || {}; const original = settings.imageData || settings.imageUrl; const preview = settings.imagePreviewData || original; if (!original) return `<div class="image-card image-card-empty" data-image-widget="${widget.id}"><span aria-hidden="true">＋</span><small>选择图片</small></div>`;
+  const settings = widget.settings || {}; const original = settings.imageData || settings.imageUrl; const preview = settings.imagePreviewData || original; const exportSource = document.body.classList.contains('exact-export-capture') ? settings.exportImageData : ''; if (!original && !exportSource) return `<div class="image-card image-card-empty" data-image-widget="${widget.id}"><span aria-hidden="true">＋</span><small>选择图片</small></div>`;
   const { x, y, scale, width, height } = imageTransformValues(widget); const position = ['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right'].includes(settings.notePosition) ? settings.notePosition : 'bottom-left'; const note = String(settings.note ?? '');
-  const exportImage = settings.exportImageData ? `--image-export:url('${escapeHtml(settings.exportImageData)}');` : '';
-  return `<div class="image-card has-image" data-image-widget="${widget.id}" data-card-layout="${cardLayout(widget)}"><div class="image-card-media" data-image-media="${widget.id}" style="--image-preview:url('${escapeHtml(preview)}');--image-original:url('${escapeHtml(original)}');${exportImage}--image-width:${width}%;--image-height:${height}%;--image-offset-x:${x};--image-offset-y:${y};--image-scale:${scale}"></div>${note.trim() ? `<div class="image-card-note" data-note-position="${position}">${escapeHtml(note)}</div>` : ''}</div>`;
+  const source = exportSource || preview;
+  return `<div class="image-card has-image" data-image-widget="${widget.id}" data-card-layout="${cardLayout(widget)}"><div class="image-card-media" data-image-media="${widget.id}" style="--image-source:url('${escapeHtml(source)}');--image-width:${width}%;--image-height:${height}%;--image-offset-x:${x};--image-offset-y:${y};--image-scale:${scale}"></div>${note.trim() ? `<div class="image-card-note" data-note-position="${position}">${escapeHtml(note)}</div>` : ''}</div>`;
 }
 
 function syncCanvasBounds() {
@@ -2701,6 +2707,7 @@ async function exportMovToFile(handle) {
     await writable.write(ftyp);
     await writable.write(mdatHeader);
     await prepareExportImages(state.widgets, scale);
+    await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
     renderMotionPreview(0);
     if (document.fonts?.ready) await document.fonts.ready;
@@ -2738,6 +2745,7 @@ async function exportMovToFile(handle) {
     throw error;
   } finally {
     clearExportImages(state.widgets);
+    clearCalqueBackgroundExport();
     document.body.classList.remove('exact-export-capture');
     hideMotionPreview(true);
     renderCanvas();
@@ -2759,6 +2767,7 @@ async function createMovBlobLegacy() {
   document.body.classList.add('exact-export-capture');
   try {
     await prepareExportImages(state.widgets, scale);
+    await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
     renderMotionPreview(0);
     if (document.fonts?.ready) await document.fonts.ready;
@@ -2779,6 +2788,7 @@ async function createMovBlobLegacy() {
     }
   } finally {
     clearExportImages(state.widgets);
+    clearCalqueBackgroundExport();
     document.body.classList.remove('exact-export-capture');
     renderCanvas();
   }
@@ -2950,7 +2960,11 @@ async function exactProjectSnapshot() {
   // than silently producing the export-only "地图资源尚未加载" card.
   await waitForMotionSurfaceReady();
   const snapshot = structuredClone(projectSnapshot());
-  await prepareExportImages(snapshot.widgets, Math.max(1, Math.min(3, Number(state.canvas.scale) || 1)));
+  const exportScale = Math.max(1, Math.min(3, Number(state.canvas.scale) || 1));
+  await prepareExportImages(snapshot.widgets, exportScale);
+  await prepareCalqueBackgroundExport(snapshot.calqueMedia, exportScale);
+  stripOriginalExportImageSources(snapshot.widgets);
+  if (snapshot.calqueMedia?.exportImageData) { delete snapshot.calqueMedia.imageData; delete snapshot.calqueMedia.imagePreviewData; }
   const snapshots = await captureOnlineMapSnapshots();
   const expectedMapIds = new Set(renderedMapWidgets().map((widget) => widget.id));
   const missingMapIds = [...expectedMapIds].filter((id) => !snapshots[id]);
@@ -3004,6 +3018,7 @@ async function createPngBlob() {
   document.body.classList.add('exact-export-capture');
   try {
     await prepareExportImages(state.widgets, scale);
+    await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
     if (document.fonts?.ready) await document.fonts.ready;
     await waitForOriginalImages();
@@ -3024,6 +3039,7 @@ async function createPngBlob() {
     return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('浏览器未能生成 PNG。')), 'image/png'));
   } finally {
     clearExportImages(state.widgets);
+    clearCalqueBackgroundExport();
     document.body.classList.remove('exact-export-capture');
     renderCanvas();
   }
@@ -3071,12 +3087,28 @@ async function createExportImageData(widget, exportScale) {
   const resizeScale = Math.min(1, targetBoxWidth / image.naturalWidth, targetBoxHeight / image.naturalHeight);
   const targetWidth = Math.max(1, Math.round(image.naturalWidth * resizeScale));
   const targetHeight = Math.max(1, Math.round(image.naturalHeight * resizeScale));
-  if (resizeScale >= 1) return source;
   const canvas = document.createElement('canvas');
   canvas.width = targetWidth;
   canvas.height = targetHeight;
   canvas.getContext('2d').drawImage(image, 0, 0, targetWidth, targetHeight);
   return blobToDataUrl(await canvasToWebpBlob(canvas, .9));
+}
+
+async function createCalqueBackgroundExportData(media, exportScale) {
+  const source = media?.imageData;
+  if (!source) return '';
+  const image = await loadImageSource(source);
+  const logicalWidth = Math.max(1, state.canvas.cols * UNIT); const logicalHeight = Math.max(1, state.canvas.rows * UNIT);
+  const outputScale = Math.max(1, Math.min(3, Number(exportScale) || 1));
+  const canvas = document.createElement('canvas'); canvas.width = Math.round(logicalWidth * outputScale); canvas.height = Math.round(logicalHeight * outputScale);
+  const context = canvas.getContext('2d'); context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
+  const coverScale = Math.max(logicalWidth / Math.max(1, image.naturalWidth), logicalHeight / Math.max(1, image.naturalHeight));
+  const viewScale = Math.max(1, Math.min(4, Number(media.mapSettings?.imageScale) || 1));
+  const offsetX = Number(media.mapSettings?.imageOffsetX) || 0; const offsetY = Number(media.mapSettings?.imageOffsetY) || 0;
+  const drawWidth = image.naturalWidth * coverScale * viewScale * outputScale; const drawHeight = image.naturalHeight * coverScale * viewScale * outputScale;
+  const centerX = (logicalWidth / 2 + offsetX) * outputScale; const centerY = (logicalHeight / 2 + offsetY) * outputScale;
+  context.drawImage(image, centerX - drawWidth / 2, centerY - drawHeight / 2, drawWidth, drawHeight);
+  return blobToDataUrl(await canvasToWebpBlob(canvas, .96));
 }
 
 async function prepareExportImages(widgets, exportScale) {
@@ -3085,8 +3117,22 @@ async function prepareExportImages(widgets, exportScale) {
   }
 }
 
+async function prepareCalqueBackgroundExport(media, exportScale) {
+  if (!isFreeformCanvas() || media?.mode !== 'image' || !media.imageData) return;
+  media.exportImageData = await createCalqueBackgroundExportData(media, exportScale);
+}
+
 function clearExportImages(widgets) {
   imageWidgetsIn(widgets).forEach((widget) => { if (widget.settings) delete widget.settings.exportImageData; });
+}
+
+function clearCalqueBackgroundExport(media = calqueMedia) { if (media) delete media.exportImageData; }
+
+function stripOriginalExportImageSources(widgets) {
+  imageWidgetsIn(widgets).forEach((widget) => {
+    if (!widget.settings?.exportImageData) return;
+    delete widget.settings.imageData; delete widget.settings.imageUrl; delete widget.settings.imagePreviewData;
+  });
 }
 
 async function createImagePreviewData(source) {
@@ -3155,7 +3201,10 @@ function scheduleMissingCalqueBackgroundPreview() {
 }
 
 async function waitForOriginalImages() {
-  const sources = [...new Set([...allImageWidgets().map((widget) => widget.settings?.imageData || widget.settings?.imageUrl), isFreeformCanvas() && calqueMedia.mode === 'image' ? calqueMedia.imageData : ''].filter(Boolean))];
+  const sources = [...new Set([
+    ...allImageWidgets().map((widget) => widget.settings?.exportImageData || widget.settings?.imagePreviewData || widget.settings?.imageData || widget.settings?.imageUrl),
+    isFreeformCanvas() && calqueMedia.mode === 'image' ? calqueMedia.exportImageData || calqueMedia.imagePreviewData || calqueMedia.imageData : '',
+  ].filter(Boolean))];
   await Promise.all(sources.map((source) => loadImageSource(source).catch(() => null)));
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
