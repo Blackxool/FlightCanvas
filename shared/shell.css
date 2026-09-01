@@ -1446,22 +1446,27 @@ body.calque-background-editing .canvas-preview.theme-light .calque-media-choice.
 }
 
 /* One glass-fill scale for every card shell in both canvas modes. */
-:root { --card-light-surface:rgba(255,255,255,.72); --card-dark-surface:rgba(28,28,30,.82); }
-.design-canvas.theme-light { --widget-surface:var(--card-light-surface); }
-.design-canvas.theme-dark { --widget-surface:var(--card-dark-surface); }
+:root { --card-light-surface:rgba(255,255,255,.72); --card-dark-surface:rgba(28,28,30,.82); --map-ocean:rgba(250,250,248,.68); --map-land:rgba(212,218,220,.72); --map-stroke:rgba(118,118,118,.48); --map-line:rgba(118,118,118,.48); --map-label:#686868; }
+@media (prefers-color-scheme:dark) { :root { --map-ocean:rgba(9,9,9,.72); --map-land:rgba(38,38,38,.78); --map-stroke:rgba(150,150,150,.48); --map-line:rgba(150,150,150,.48); --map-label:#b8b8b8; } }
+.design-canvas.theme-light { --widget-surface:var(--card-light-surface); --map-ocean:rgba(250,250,248,.68); --map-land:rgba(212,218,220,.72); --map-stroke:rgba(118,118,118,.48); --map-line:rgba(118,118,118,.48); --map-label:#686868; }
+.design-canvas.theme-dark { --widget-surface:var(--card-dark-surface); --map-ocean:rgba(9,9,9,.72); --map-land:rgba(38,38,38,.78); --map-stroke:rgba(150,150,150,.48); --map-line:rgba(150,150,150,.48); --map-label:#b8b8b8; }
 .design-canvas .widget.appearance-light,
 .stack-child-card.appearance-light,
 .stack-motion-card.appearance-light,
-.stack-shell.appearance-light { --widget-surface:var(--card-light-surface); --widget-border:rgba(60,60,67,.12); --widget-text:#15171a; --widget-muted:#68727a; --map-ocean:#e7edf1; --map-land:#d0d8d2; --map-stroke:#b6c2bb; --map-line:#b7c2bd; --map-label:#68727a; color:var(--widget-text); background:var(--widget-surface); }
+.stack-shell.appearance-light { --widget-surface:var(--card-light-surface); --widget-border:rgba(60,60,67,.12); --widget-text:#15171a; --widget-muted:#68727a; --map-ocean:rgba(250,250,248,.68); --map-land:rgba(212,218,220,.72); --map-stroke:rgba(118,118,118,.48); --map-line:rgba(118,118,118,.48); --map-label:#686868; color:var(--widget-text); background:var(--widget-surface); }
 .design-canvas .widget.appearance-dark,
 .stack-child-card.appearance-dark,
 .stack-motion-card.appearance-dark,
-.stack-shell.appearance-dark { --widget-surface:var(--card-dark-surface); --widget-border:rgba(235,235,245,.13); --widget-text:#f5f5f7; --widget-muted:#a1a1a8; --map-ocean:#101617; --map-land:#24302b; --map-stroke:#41534a; --map-line:#43534d; --map-label:#c2d1cb; color:var(--widget-text); background:var(--widget-surface); }
+.stack-shell.appearance-dark { --widget-surface:var(--card-dark-surface); --widget-border:rgba(235,235,245,.13); --widget-text:#f5f5f7; --widget-muted:#a1a1a8; --map-ocean:rgba(9,9,9,.72); --map-land:rgba(38,38,38,.78); --map-stroke:rgba(150,150,150,.48); --map-line:rgba(150,150,150,.48); --map-label:#b8b8b8; color:var(--widget-text); background:var(--widget-surface); }
 .widget-stack:not(.stack-expanded) .stack-shell { background:transparent; }
 .stack-expanded-shell { background:transparent; }
 .stack-child-card,.stack-motion-card { backdrop-filter:blur(22px) saturate(150%); -webkit-backdrop-filter:blur(22px) saturate(150%); }
 .widget-featured .flight-card-mini { background:transparent; }
-.trend-card[data-card-layout="compact"] { padding:14px 15px 12px; }
+.route-map-light,.widget.appearance-light .route-map,.stack-child-card.appearance-light .route-map,.stack-motion-card.appearance-light .route-map,.heatmap-card-light { background:rgba(250,250,248,.68); }
+.route-map-dark,.widget.appearance-dark .route-map,.stack-child-card.appearance-dark .route-map,.stack-motion-card.appearance-dark .route-map,.heatmap-card-dark { background:rgba(9,9,9,.72); }
+.trend-card[data-card-layout="compact"] { gap:8px; padding:14px; }
+.trend-card[data-card-layout="compact"] header { gap:8px; }
+.trend-card[data-card-layout="compact"] header strong { font-size:11px; }
 
 /* Match the import card: a light canvas uses a light veil over the shared
    colour flow, while dark and dark-system canvases retain the dark veil. */

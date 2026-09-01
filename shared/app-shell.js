@@ -109,10 +109,10 @@ if (config.canvasMode === 'freeform' && config.features?.backgroundMedia !== fal
 try {
   await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
   await loadScript('https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js');
-  await loadScript('../assets/minimal_basemap.js');
+  await loadScript('../assets/minimal_basemap.js?v=20260901-neutral-glass-map');
   await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   await loadScript('../assets/html-to-image.js');
-  await import('./runtime.js?v=20260901-card-glass-final');
+  await import('./runtime.js?v=20260901-neutral-glass-map');
   await window.__flightCanvasInitialization;
 } finally {
   document.documentElement.classList.remove('flight-canvas-loading');
