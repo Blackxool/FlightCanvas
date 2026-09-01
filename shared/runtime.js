@@ -455,7 +455,7 @@ async function consumeRecordTransfer() {
       known.add(key);
       return true;
     });
-    state.flights = [...existing, ...unique];
+    state.flights = dedupeFlights([...existing, ...unique]);
     state.isDemo = !state.flights.length;
     state.filters = defaultFilters();
     return unique.length;
@@ -680,7 +680,22 @@ function dedupeFlights(flights) {
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  });
+  }).sort(compareFlightsChronologically);
+}
+
+function compareFlightsChronologically(left, right) {
+  const leftDate = normalizeFlightDate(left?.date) || '9999-12-31';
+  const rightDate = normalizeFlightDate(right?.date) || '9999-12-31';
+  const leftDeparture = parseFlightMinutes(left?.departureTime) ?? Number.POSITIVE_INFINITY;
+  const rightDeparture = parseFlightMinutes(right?.departureTime) ?? Number.POSITIVE_INFINITY;
+  const leftArrival = parseFlightMinutes(left?.arrivalTime) ?? Number.POSITIVE_INFINITY;
+  const rightArrival = parseFlightMinutes(right?.arrivalTime) ?? Number.POSITIVE_INFINITY;
+  return leftDate.localeCompare(rightDate)
+    || leftDeparture - rightDeparture
+    || leftArrival - rightArrival
+    || String(left?.flightNumber || '').localeCompare(String(right?.flightNumber || ''))
+    || String(left?.originIata || '').localeCompare(String(right?.originIata || ''))
+    || String(left?.destinationIata || '').localeCompare(String(right?.destinationIata || ''));
 }
 
 function flightMatchesFilters(flight) {
@@ -2963,11 +2978,11 @@ function drawMapTooltip(context, tooltip, mapBox, canvasScale) {
   const lines = selfNameplate ? [...tooltip.querySelectorAll('.airport-nameplate-line')] : [];
   if (lines.length) {
     context.textAlign = 'center';
-    const lineHeight = box.height / lines.length;
-    lines.forEach((line, index) => {
+    lines.forEach((line) => {
       const lineStyle = getComputedStyle(line);
+      const lineBox = mapSnapshotBox(line, mapBox, canvasScale);
       context.font = `${lineStyle.fontWeight} ${parseFloat(lineStyle.fontSize) / canvasScale}px ${lineStyle.fontFamily}`;
-      context.fillText(line.textContent.trim(), box.x + box.width / 2, box.y + lineHeight * (index + .5));
+      context.fillText(line.textContent.trim(), box.x + box.width / 2, lineBox.y + lineBox.height / 2);
     });
   } else {
     context.font = `${style.fontWeight} ${parseFloat(style.fontSize) / canvasScale}px ${style.fontFamily}`;
@@ -3951,7 +3966,7 @@ async function importFile(file) {
       usedIds.add(id);
       return { ...flight, id };
     });
-    state.flights = [...existingFlights, ...importedFlights]; state.isDemo = false; state.filters = defaultFilters(); saveHistory(); renderAll(); showToast(`已追加 ${importedFlights.length} 条航班，当前共 ${state.flights.length} 条${lastImportSkippedRows ? `，已跳过 ${lastImportSkippedRows} 条不完整记录` : ''}${lastImportDuplicateRows ? `，已跳过 ${lastImportDuplicateRows} 条重复数据` : ''}。`);
+    state.flights = dedupeFlights([...existingFlights, ...importedFlights]); state.isDemo = false; state.filters = defaultFilters(); saveHistory(); renderAll(); showToast(`已追加 ${importedFlights.length} 条航班，当前共 ${state.flights.length} 条${lastImportSkippedRows ? `，已跳过 ${lastImportSkippedRows} 条不完整记录` : ''}${lastImportDuplicateRows ? `，已跳过 ${lastImportDuplicateRows} 条重复数据` : ''}。`);
   } catch (error) { if (replacingDemo) state.tags = previousTags; showToast(error.message || '导入失败。'); }
 }
 
