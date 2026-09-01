@@ -1396,7 +1396,7 @@ function initializeRouteMaps() {
     const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     let map;
     try {
-      map = window.L.map(container, { attributionControl: false, zoomControl: false, preferCanvas: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, zoomSnap: .25, zoomDelta: .5, scrollWheelZoom: false, dragging: false, touchZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false });
+      map = window.L.map(container, { attributionControl: false, zoomControl: false, preferCanvas: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, zoomSnap: .25, zoomDelta: .5, wheelPxPerZoomLevel: 120, scrollWheelZoom: false, dragging: false, touchZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false });
     } catch {
       if (!routeMapRetry) routeMapRetry = setTimeout(() => { routeMapRetry = null; initializeRouteMaps(); }, 160);
       return;

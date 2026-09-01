@@ -1445,5 +1445,21 @@ body.calque-background-editing .canvas-preview.theme-light .calque-media-choice.
   box-shadow:0 0 0 2px rgba(var(--accent-rgb),.16);
 }
 
+/* One glass-fill scale for every card shell in both canvas modes. */
+:root { --card-light-surface:rgba(255,255,255,.78); --card-dark-surface:rgba(28,28,30,.82); }
+.design-canvas.theme-light { --widget-surface:var(--card-light-surface); }
+.design-canvas.theme-dark { --widget-surface:var(--card-dark-surface); }
+.design-canvas .widget.appearance-light,
+.stack-child-card.appearance-light,
+.stack-motion-card.appearance-light,
+.stack-shell.appearance-light { --widget-surface:var(--card-light-surface); --widget-border:rgba(60,60,67,.12); --widget-text:#15171a; --widget-muted:#68727a; --map-ocean:#e7edf1; --map-land:#d0d8d2; --map-stroke:#b6c2bb; --map-line:#b7c2bd; --map-label:#68727a; color:var(--widget-text); background:var(--widget-surface); }
+.design-canvas .widget.appearance-dark,
+.stack-child-card.appearance-dark,
+.stack-motion-card.appearance-dark,
+.stack-shell.appearance-dark { --widget-surface:var(--card-dark-surface); --widget-border:rgba(235,235,245,.13); --widget-text:#f5f5f7; --widget-muted:#a1a1a8; --map-ocean:#101617; --map-land:#24302b; --map-stroke:#41534a; --map-line:#43534d; --map-label:#c2d1cb; color:var(--widget-text); background:var(--widget-surface); }
+.widget-stack:not(.stack-expanded) .stack-shell { background:transparent; }
+.stack-expanded-shell { background:transparent; }
+.stack-child-card,.stack-motion-card { backdrop-filter:blur(22px) saturate(150%); -webkit-backdrop-filter:blur(22px) saturate(150%); }
+
 /* Match the import card: a light canvas uses a light veil over the shared
    colour flow, while dark and dark-system canvases retain the dark veil. */
