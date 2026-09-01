@@ -139,7 +139,10 @@ const defaultCalqueMedia = { mode: 'route', imageData: '', imagePreviewData: '',
 let calqueMedia = structuredClone(defaultCalqueMedia);
 let calqueBackgroundImageJob = 0;
 let calqueBackgroundPreviewJob = '';
-const FREEFORM_AIR_WALL = 0.18;
+// Freeform cards already carry half of WIDGET_GUTTER as their CSS margin,
+// matching the 9 px edge inset of a Sillage grid cell. Do not add a second
+// coordinate-space inset around the Calque canvas.
+const FREEFORM_AIR_WALL = 0;
 let calqueAlignActive = false;
 let calqueSelectedIds = [];
 let calqueLastSelectedId = null;
