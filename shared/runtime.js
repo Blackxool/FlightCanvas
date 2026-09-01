@@ -1816,7 +1816,7 @@ function renderImageSettings(widget) {
   const settings = widget.settings || {}; const hasImage = settings.imageData || settings.imageUrl;
   const position = ['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right'].includes(settings.notePosition) ? settings.notePosition : 'bottom-left';
   const positions = [['top-left', '左上'], ['top', '上'], ['top-right', '右上'], ['bottom-left', '左下'], ['bottom', '下'], ['bottom-right', '右下']].map(([value, label]) => `<button class="${position === value ? 'active-choice' : ''}" data-image-note-position="${widget.id}" data-value="${value}" type="button">${label}</button>`).join('');
-  return `<div class="inspector-label">图片</div><label class="image-upload-control"><input data-card-image-file="${widget.id}" type="file" accept="image/png,image/jpeg,image/webp"/><span aria-hidden="true">＋</span><strong>${hasImage ? '更换图片' : '选择图片'}</strong><small>PNG、JPEG、WebP · 最大 50 MB</small></label><div class="image-note-editor"><div><div class="inspector-label">备注位置</div><div class="inspector-actions image-note-position-actions segmented-choice">${positions}</div></div><label><span class="inspector-label">备注</span><textarea class="inspector-input image-note-input" data-image-note="${widget.id}" maxlength="500" placeholder="输入备注，留空则不显示">${escapeHtml(settings.note ?? '')}</textarea></label></div>${hasImage ? '<p class="inspector-hint image-interaction-hint">在卡片上滚动缩放，拖动改变位置。</p>' : ''}`;
+  return `<div class="inspector-label">图片</div><label class="image-upload-control"><input data-card-image-file="${widget.id}" type="file" accept="image/png,image/jpeg,image/webp"/><span aria-hidden="true">＋</span><strong>${hasImage ? '更换图片' : '选择图片'}</strong><small>PNG、JPEG、WebP · 最大 200 MB</small></label><div class="image-note-editor"><div><div class="inspector-label">备注位置</div><div class="inspector-actions image-note-position-actions segmented-choice">${positions}</div></div><label><span class="inspector-label">备注</span><textarea class="inspector-input image-note-input" data-image-note="${widget.id}" maxlength="500" placeholder="输入备注，留空则不显示">${escapeHtml(settings.note ?? '')}</textarea></label></div>${hasImage ? '<p class="inspector-hint image-interaction-hint">在卡片上滚动缩放，拖动改变位置。</p>' : ''}`;
 }
 
 function cardFlights(widget, flights) {
@@ -2019,6 +2019,15 @@ function imageLayoutMetrics(widget) {
     : { width: 100, height: cardRatio / imageRatio * 100 };
 }
 
+function coverImagePixelMetrics(imageWidth, imageHeight, viewportWidth, viewportHeight) {
+  const safeImageWidth = Math.max(1, Number(imageWidth) || 1);
+  const safeImageHeight = Math.max(1, Number(imageHeight) || 1);
+  const safeViewportWidth = Math.max(1, Number(viewportWidth) || 1);
+  const safeViewportHeight = Math.max(1, Number(viewportHeight) || 1);
+  const coverScale = Math.max(safeViewportWidth / safeImageWidth, safeViewportHeight / safeImageHeight);
+  return { width: safeImageWidth * coverScale, height: safeImageHeight * coverScale };
+}
+
 function imageTransformValues(widget) {
   const settings = widget?.settings || {};
   const scale = Math.max(1, Math.min(4, Number(settings.imageScale) || 1));
@@ -2043,12 +2052,21 @@ function applyImageTransform(widget) {
   }
 }
 
-function calqueBackgroundImageView() {
-  const settings = calqueMedia.mapSettings || {};
+function calqueBackgroundImageView(media = calqueMedia, sourceWidth = 0, sourceHeight = 0) {
+  const settings = media?.mapSettings || {};
+  const viewportWidth = Math.max(1, state.canvas.cols * UNIT);
+  const viewportHeight = Math.max(1, state.canvas.rows * UNIT);
+  const imageWidth = Number(sourceWidth) || Number(media?.imageWidth) || Number(media?.imagePreviewWidth) || viewportWidth;
+  const imageHeight = Number(sourceHeight) || Number(media?.imageHeight) || Number(media?.imagePreviewHeight) || viewportHeight;
+  const metrics = coverImagePixelMetrics(imageWidth, imageHeight, viewportWidth, viewportHeight);
+  const scale = Math.max(1, Math.min(4, Number(settings.imageScale) || 1));
+  const limitX = Math.max(0, (metrics.width * scale - viewportWidth) / 2);
+  const limitY = Math.max(0, (metrics.height * scale - viewportHeight) / 2);
   return {
-    scale: Math.max(1, Math.min(4, Number(settings.imageScale) || 1)),
-    x: Number(settings.imageOffsetX) || 0,
-    y: Number(settings.imageOffsetY) || 0,
+    scale,
+    x: Math.max(-limitX, Math.min(limitX, Number(settings.imageOffsetX) || 0)),
+    y: Math.max(-limitY, Math.min(limitY, Number(settings.imageOffsetY) || 0)),
+    ...metrics,
   };
 }
 
@@ -2059,29 +2077,29 @@ function applyCalqueBackgroundImageTransform() {
     layer.style.setProperty('--background-image-scale', '1'); layer.style.setProperty('--background-image-offset-x', '0px'); layer.style.setProperty('--background-image-offset-y', '0px');
     return;
   }
-  const view = calqueBackgroundImageView();
   const image = layer.querySelector('img');
-  let x = view.x;
-  let y = view.y;
-  if (image?.complete && image.naturalWidth && layer.clientWidth && layer.clientHeight) {
-    const maxX = Math.max(0, (image.offsetWidth * view.scale - layer.clientWidth) / 2);
-    const maxY = Math.max(0, (image.offsetHeight * view.scale - layer.clientHeight) / 2);
-    x = Math.max(-maxX, Math.min(maxX, x));
-    y = Math.max(-maxY, Math.min(maxY, y));
-    calqueMedia.mapSettings.imageOffsetX = x;
-    calqueMedia.mapSettings.imageOffsetY = y;
-  } else if (image && !image.dataset.viewportLoadBound) {
+  if (image?.complete && image.naturalWidth && !(Number(calqueMedia.imageWidth) > 0 && Number(calqueMedia.imageHeight) > 0)) {
+    calqueMedia.imageWidth = image.naturalWidth;
+    calqueMedia.imageHeight = image.naturalHeight;
+  } else if (image && !image.complete && !image.dataset.viewportLoadBound) {
     image.dataset.viewportLoadBound = 'true';
     image.addEventListener('load', applyCalqueBackgroundImageTransform, { once: true });
   }
+  const view = calqueBackgroundImageView();
+  calqueMedia.mapSettings.imageScale = view.scale;
+  calqueMedia.mapSettings.imageOffsetX = view.x;
+  calqueMedia.mapSettings.imageOffsetY = view.y;
+  layer.style.setProperty('--background-image-width', `${view.width}px`);
+  layer.style.setProperty('--background-image-height', `${view.height}px`);
   layer.style.setProperty('--background-image-scale', String(view.scale));
-  layer.style.setProperty('--background-image-offset-x', `${x}px`);
-  layer.style.setProperty('--background-image-offset-y', `${y}px`);
+  layer.style.setProperty('--background-image-offset-x', `${view.x}px`);
+  layer.style.setProperty('--background-image-offset-y', `${view.y}px`);
 }
 
 function renderImageCard(widget) {
   const settings = widget.settings || {}; const original = settings.imageData || settings.imageUrl; const preview = settings.imagePreviewData || original; const exportSource = document.body.classList.contains('exact-export-capture') ? settings.exportImageData : ''; if (!original && !exportSource) return `<div class="image-card image-card-empty" data-image-widget="${widget.id}"><span aria-hidden="true">＋</span><small>选择图片</small></div>`;
-  const { x, y, scale, width, height } = imageTransformValues(widget); const position = ['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right'].includes(settings.notePosition) ? settings.notePosition : 'bottom-left'; const note = String(settings.note ?? '');
+  const transform = exportSource ? { x: 0, y: 0, scale: 1, width: 100, height: 100 } : imageTransformValues(widget);
+  const { x, y, scale, width, height } = transform; const position = ['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right'].includes(settings.notePosition) ? settings.notePosition : 'bottom-left'; const note = String(settings.note ?? '');
   const source = exportSource || preview;
   return `<div class="image-card has-image" data-image-widget="${widget.id}" data-card-layout="${cardLayout(widget)}"><div class="image-card-media" data-image-media="${widget.id}" style="--image-source:url('${escapeHtml(source)}');--image-width:${width}%;--image-height:${height}%;--image-offset-x:${x};--image-offset-y:${y};--image-scale:${scale}"></div>${note.trim() ? `<div class="image-card-note" data-note-position="${position}">${escapeHtml(note)}</div>` : ''}</div>`;
 }
@@ -3142,6 +3160,16 @@ function canvasToWebpBlob(canvas, quality) {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('浏览器未能生成图片预览。')), 'image/webp', quality));
 }
 
+async function canvasToBoundedWebpBlob(canvas, maximumBytes = 10 * 1024 * 1024, initialQuality = .9) {
+  let quality = initialQuality;
+  let blob = await canvasToWebpBlob(canvas, quality);
+  while (blob.size > maximumBytes && quality > 0) {
+    quality = Math.max(0, quality - .08);
+    blob = await canvasToWebpBlob(canvas, quality);
+  }
+  return blob;
+}
+
 function imageWidgetsIn(widgets) {
   return (widgets || []).flatMap((widget) => widget.type === 'stack' ? imageWidgetsIn(widget.settings?.children) : [widget]).filter((widget) => widget.type === 'image');
 }
@@ -3156,16 +3184,19 @@ async function createExportImageData(widget, exportScale) {
     settings.imageHeight = image.naturalHeight;
   }
   const transform = imageTransformValues(widget);
-  const targetBoxWidth = Math.max(1, widget.w * UNIT * exportScale * transform.width / 100 * transform.scale);
-  const targetBoxHeight = Math.max(1, widget.h * UNIT * exportScale * transform.height / 100 * transform.scale);
-  const resizeScale = Math.min(1, targetBoxWidth / image.naturalWidth, targetBoxHeight / image.naturalHeight);
-  const targetWidth = Math.max(1, Math.round(image.naturalWidth * resizeScale));
-  const targetHeight = Math.max(1, Math.round(image.naturalHeight * resizeScale));
+  const outputScale = Math.max(1, Math.min(3, Number(exportScale) || 1));
+  const viewportWidth = Math.max(1, widget.w * UNIT - WIDGET_GUTTER);
+  const viewportHeight = Math.max(1, widget.h * UNIT - WIDGET_GUTTER);
   const canvas = document.createElement('canvas');
-  canvas.width = targetWidth;
-  canvas.height = targetHeight;
-  canvas.getContext('2d').drawImage(image, 0, 0, targetWidth, targetHeight);
-  return blobToDataUrl(await canvasToWebpBlob(canvas, .9));
+  canvas.width = Math.max(1, Math.round(viewportWidth * outputScale));
+  canvas.height = Math.max(1, Math.round(viewportHeight * outputScale));
+  const context = canvas.getContext('2d'); context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
+  const drawWidth = canvas.width * transform.width / 100 * transform.scale;
+  const drawHeight = canvas.height * transform.height / 100 * transform.scale;
+  const centerX = canvas.width * (.5 + transform.x / 100);
+  const centerY = canvas.height * (.5 + transform.y / 100);
+  context.drawImage(image, centerX - drawWidth / 2, centerY - drawHeight / 2, drawWidth, drawHeight);
+  return blobToDataUrl(await canvasToBoundedWebpBlob(canvas));
 }
 
 async function createCalqueBackgroundExportData(media, exportScale) {
@@ -3176,13 +3207,11 @@ async function createCalqueBackgroundExportData(media, exportScale) {
   const outputScale = Math.max(1, Math.min(3, Number(exportScale) || 1));
   const canvas = document.createElement('canvas'); canvas.width = Math.round(logicalWidth * outputScale); canvas.height = Math.round(logicalHeight * outputScale);
   const context = canvas.getContext('2d'); context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
-  const coverScale = Math.max(logicalWidth / Math.max(1, image.naturalWidth), logicalHeight / Math.max(1, image.naturalHeight));
-  const viewScale = Math.max(1, Math.min(4, Number(media.mapSettings?.imageScale) || 1));
-  const offsetX = Number(media.mapSettings?.imageOffsetX) || 0; const offsetY = Number(media.mapSettings?.imageOffsetY) || 0;
-  const drawWidth = image.naturalWidth * coverScale * viewScale * outputScale; const drawHeight = image.naturalHeight * coverScale * viewScale * outputScale;
-  const centerX = (logicalWidth / 2 + offsetX) * outputScale; const centerY = (logicalHeight / 2 + offsetY) * outputScale;
+  const view = calqueBackgroundImageView(media, image.naturalWidth, image.naturalHeight);
+  const drawWidth = view.width * view.scale * outputScale; const drawHeight = view.height * view.scale * outputScale;
+  const centerX = (logicalWidth / 2 + view.x) * outputScale; const centerY = (logicalHeight / 2 + view.y) * outputScale;
   context.drawImage(image, centerX - drawWidth / 2, centerY - drawHeight / 2, drawWidth, drawHeight);
-  return blobToDataUrl(await canvasToWebpBlob(canvas, .96));
+  return blobToDataUrl(await canvasToBoundedWebpBlob(canvas, 10 * 1024 * 1024, .94));
 }
 
 async function prepareExportImages(widgets, exportScale) {
@@ -3211,8 +3240,8 @@ function stripOriginalExportImageSources(widgets) {
 
 async function createImagePreviewData(source) {
   const image = await loadImageSource(source);
-  const largest = Math.max(image.naturalWidth, image.naturalHeight); let scale = Math.min(1, 1600 / Math.max(1, largest));
-  const targetBytes = 720 * 1024; let preview = null;
+  const largest = Math.max(image.naturalWidth, image.naturalHeight); let scale = Math.min(1, 1200 / Math.max(1, largest));
+  const targetBytes = 360 * 1024; let preview = null;
   for (let sizeAttempt = 0; sizeAttempt < 5; sizeAttempt++) {
     const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -3407,7 +3436,7 @@ function bindEvents() {
   $('#flight-table').addEventListener('change', (event) => { if (!event.target.matches('.flight-tag-select')) return; const row = event.target.closest('[data-flight-id]'); const flight = state.flights.find((item) => item.id === row.dataset.flightId); flight.primaryTagId = event.target.value || undefined; flight.tagIds = event.target.value ? [...new Set([...(flight.tagIds || []), event.target.value])] : (flight.tagIds || []); saveHistory(); renderAll(); });
   $('#card-inspector').addEventListener('change', (event) => {
     const imageFile = event.target.dataset.cardImageFile;
-    if (imageFile) { const widget = findWidgetById(imageFile); const file = event.target.files?.[0]; if (!widget || !file) return; imageFileToSources(file).then((sources) => { widget.settings ??= {}; widget.settings.imageData = sources.original; widget.settings.imagePreviewData = sources.preview; widget.settings.imageWidth = sources.width; widget.settings.imageHeight = sources.height; widget.settings.imageScale = 1; widget.settings.imageOffsetX = 0; widget.settings.imageOffsetY = 0; saveHistory(); renderAll(); showToast(`预览图已优化至 ${(sources.previewBytes / 1024).toFixed(0)} KB。`); }).catch((error) => showToast(error.message || '图片读取失败。')); return; }
+    if (imageFile) { const widget = findWidgetById(imageFile); const file = event.target.files?.[0]; if (!widget || !file) return; imageFileToSources(file, createImagePreviewData, 200 * 1024 * 1024).then((sources) => { widget.settings ??= {}; widget.settings.imageData = sources.original; widget.settings.imagePreviewData = sources.preview; widget.settings.imageWidth = sources.width; widget.settings.imageHeight = sources.height; widget.settings.imageScale = 1; widget.settings.imageOffsetX = 0; widget.settings.imageOffsetY = 0; saveHistory(); renderAll(); showToast(`预览图已优化至 ${(sources.previewBytes / 1024).toFixed(0)} KB，导出时按当前裁切使用原图。`); }).catch((error) => showToast(error.message || '图片读取失败。')); return; }
     const cardTitle = event.target.dataset.cardTitle; const cardFlight = event.target.dataset.cardFlight; const cardText = event.target.dataset.cardText; const cardImage = event.target.dataset.cardImage; const textFont = event.target.dataset.textFont; const textSize = event.target.dataset.textSize; const mapHighlightRoutes = event.target.dataset.mapHighlightRoutes; const cardSize = event.target.dataset.cardWidth || event.target.dataset.cardHeight; const stackDuration = event.target.dataset.stackDuration; const highlightCustom = event.target.dataset.widgetHighlightCustom;
     if (cardTitle) { const widget = findWidgetById(cardTitle); if (!widget) return; widget.settings ??= {}; widget.settings.title = event.target.value.trim(); saveHistory(); renderAll(); }
     if (cardFlight) { const widget = findWidgetById(cardFlight); if (!widget) return; widget.settings ??= {}; widget.settings.flightIds = event.target.checked ? [event.target.value] : []; saveHistory(); renderAll(); }
