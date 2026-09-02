@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="./sillage/" />
+    <link rel="stylesheet" href="../shared/shell.css?v=20260901-layout-export" />
+    <link rel="icon" href="../assets/S.svg" type="image/svg+xml" />
+    <title>Sillage du Ciel</title>
+  </head>
+  <body>
+    <script>
+      window.FLIGHT_CANVAS_CONFIG = {
+        appId: 'sillage',
+        projectName: 'Sillage du Ciel',
+        canvasMode: 'grid',
+        logoMode: 'svg',
+        logoAsset: 'sillage-du-ciel.svg',
+        features: {
+          backgroundMedia: false,
+          alignment: false,
+          editableCanvasSize: false,
+          requireFlightImport: true
+        }
+      };
+    </script>
+    <script type="module" src="../shared/app-shell.js?v=20260901-map-label-flight-sort"></script>
+  </body>
+</html>

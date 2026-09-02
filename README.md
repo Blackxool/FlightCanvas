@@ -19,8 +19,8 @@
 
 项目包含两个页面，它们共用菜单和卡片，但画布方向不同：
 
-- **Sillage du Ciel（`sillage/`）**：以网格为底的拓扑画布，基本已经完善，是当前稳定的完整版本。后续仍可能对卡片进行维护和更新。
-- **Calque du Ciel（`calque/`）**：以航线地图或图片为底的自由画布，不依赖网格。因为 Calque 是在 Sillage 基础上搭建的，所以当前会保留许多与 Sillage 相同的画布代码和表现；这些相似部分只是过渡状态，后续会逐步重构 Calque 画布。
+- **Sillage du Ciel（`sillage.html`）**：以网格为底的拓扑画布，基本已经完善，是当前稳定的完整版本。后续仍可能对卡片进行维护和更新。
+- **Calque du Ciel（`calque.html`）**：以航线地图或图片为底的自由画布，不依赖网格。因为 Calque 是在 Sillage 基础上搭建的，所以当前会保留许多与 Sillage 相同的画布代码和表现；这些相似部分只是过渡状态，后续会逐步重构 Calque 画布。
 
 菜单部分只做必要的小修改，卡片部分完全共用；不要因为 Calque 画布的重构而复制或改写菜单、卡片。
 
@@ -31,8 +31,10 @@ v2/
   index.html      Sillage、Calque 与数据录入入口页
   record.html     航班卡片式数据录入页，支持草稿缓存、模板与一键导入画布
   screenshot2csv.html  截图转 CSV 工具
-  sillage/       Sillage 入口页面
-  calque/        Calque 入口页面
+  sillage.html   Sillage 主入口页面
+  calque.html    Calque 主入口页面
+  sillage/       Sillage 旧链接兼容入口
+  calque/        Calque 旧链接兼容入口
   card/          两个页面完全共用的卡片实现
   assets/        两个页面共用的静态资源
   shared/        共用 shell、运行时、样式和导出基础
@@ -62,7 +64,7 @@ python -m http.server 8000
 
 访问：
 
-- Sillage：`http://127.0.0.1:8000/v2/sillage/`
-- Calque：`http://127.0.0.1:8000/v2/calque/`
+- Sillage：`http://127.0.0.1:8000/v2/sillage.html`
+- Calque：`http://127.0.0.1:8000/v2/calque.html`
 - 首页：`http://127.0.0.1:8000/v2/`
 - 数据录入：`http://127.0.0.1:8000/v2/record.html`
