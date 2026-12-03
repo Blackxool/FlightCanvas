@@ -1194,6 +1194,16 @@ function renderCanvas() {
         : `<div class="calque-background-layer calque-background-image"><img src="${escapeHtml(calqueMedia.imagePreviewData || calqueMedia.imageData)}" alt="" draggable="false" /></div>`
       : `<div class="calque-background-layer calque-background-route" style="${calqueBackgroundStyle}">${renderMap(calqueBackgroundWidgetState, visibleFlights())}</div>`;
   canvasEl.innerHTML = `${calqueBackground}${state.widgets.map((widget) => renderWidget(widget)).join('')}`;
+  for (const viewport of canvasEl.querySelectorAll('.image-card.has-image')) {
+    const widget = findWidgetById(viewport.dataset.imageWidget);
+    if (!widget || (document.body.classList.contains('exact-export-capture') && widget.settings?.exportImageData)) continue;
+    const values = imageTransformValues(widget, viewport.clientWidth, viewport.clientHeight);
+    const media = viewport.querySelector('.image-card-media');
+    media.style.setProperty('--image-width', values.width + '%');
+    media.style.setProperty('--image-height', values.height + '%');
+    media.style.setProperty('--image-offset-x', values.x);
+    media.style.setProperty('--image-offset-y', values.y);
+  }
   applyCalqueBackgroundImageTransform();
   canvasEl.querySelectorAll('.widget').forEach(bindWidgetInteractions);
   refreshCalqueAlignmentSelection();
@@ -2056,12 +2066,12 @@ function renderTextCard(widget) {
   return `<div class="text-card text-font-${font}" data-card-layout="${cardLayout(widget)}" data-text-align="${align}" style="--text-font-offset:${size}px">${escapeHtml(settings.text ?? '')}</div>`;
 }
 
-function imageLayoutMetrics(widget) {
+function imageLayoutMetrics(widget, viewportWidth, viewportHeight) {
   const settings = widget?.settings || {};
   const imageWidth = Number(settings.imageWidth) || 0;
   const imageHeight = Number(settings.imageHeight) || 0;
-  if (!(imageWidth > 0 && imageHeight > 0)) return { width: 100, height: 100 };
-  const cardRatio = Math.max(1, Number(widget.w) || 1) / Math.max(1, Number(widget.h) || 1);
+  if (!(imageWidth > 0 && imageHeight > 0 && viewportWidth > 0 && viewportHeight > 0)) return { width: 100, height: 100 };
+  const cardRatio = viewportWidth / viewportHeight;
   const imageRatio = imageWidth / imageHeight;
   return imageRatio >= cardRatio
     ? { width: imageRatio / cardRatio * 100, height: 100 }
@@ -2077,10 +2087,10 @@ function coverImagePixelMetrics(imageWidth, imageHeight, viewportWidth, viewport
   return { width: safeImageWidth * coverScale, height: safeImageHeight * coverScale };
 }
 
-function imageTransformValues(widget) {
+function imageTransformValues(widget, viewportWidth, viewportHeight) {
   const settings = widget?.settings || {};
   const scale = Math.max(1, Math.min(4, Number(settings.imageScale) || 1));
-  const metrics = imageLayoutMetrics(widget);
+  const metrics = imageLayoutMetrics(widget, viewportWidth, viewportHeight);
   const limitX = Math.max(0, (metrics.width * scale - 100) / 2);
   const limitY = Math.max(0, (metrics.height * scale - 100) / 2);
   return {
@@ -2092,9 +2102,10 @@ function imageTransformValues(widget) {
 }
 
 function applyImageTransform(widget) {
-  const values = imageTransformValues(widget); Object.assign(widget.settings, { imageScale: values.scale, imageOffsetX: values.x, imageOffsetY: values.y });
   const media = canvasEl.querySelector(`[data-image-media="${widget.id}"]`);
   if (media) {
+    const values = imageTransformValues(widget, media.parentElement.clientWidth, media.parentElement.clientHeight);
+    Object.assign(widget.settings, { imageScale: values.scale, imageOffsetX: values.x, imageOffsetY: values.y });
     media.style.setProperty('--image-offset-x', String(values.x));
     media.style.setProperty('--image-offset-y', String(values.y));
     media.style.setProperty('--image-scale', String(values.scale));
@@ -2147,10 +2158,10 @@ function applyCalqueBackgroundImageTransform() {
 
 function renderImageCard(widget) {
   const settings = widget.settings || {}; const original = settings.imageData || settings.imageUrl; const preview = settings.imagePreviewData || original; const exportSource = document.body.classList.contains('exact-export-capture') ? settings.exportImageData : ''; if (!original && !exportSource) return `<div class="image-card image-card-empty" data-image-widget="${widget.id}"><span aria-hidden="true">＋</span><small>选择图片</small></div>`;
-  const transform = exportSource ? { x: 0, y: 0, scale: 1, width: 100, height: 100 } : imageTransformValues(widget);
-  const { x, y, scale, width, height } = transform; const position = ['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right'].includes(settings.notePosition) ? settings.notePosition : 'bottom-left'; const note = String(settings.note ?? '');
+
+  const position = ['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right'].includes(settings.notePosition) ? settings.notePosition : 'bottom-left'; const note = String(settings.note ?? '');
   const source = exportSource || preview;
-  return `<div class="image-card has-image" data-image-widget="${widget.id}" data-card-layout="${cardLayout(widget)}"><div class="image-card-media" data-image-media="${widget.id}" style="--image-source:url('${escapeHtml(source)}');--image-width:${width}%;--image-height:${height}%;--image-offset-x:${x};--image-offset-y:${y};--image-scale:${scale}"></div>${note.trim() ? `<div class="image-card-note" data-note-position="${position}">${escapeHtml(note)}</div>` : ''}</div>`;
+  return `<div class="image-card has-image" data-image-widget="${widget.id}" data-card-layout="${cardLayout(widget)}"><div class="image-card-media" data-image-media="${widget.id}" style="--image-source:url('${escapeHtml(source)}');background-size:cover"></div>${note.trim() ? `<div class="image-card-note" data-note-position="${position}">${escapeHtml(note)}</div>` : ''}</div>`;
 }
 
 function syncCanvasBounds() {
@@ -2820,7 +2831,7 @@ async function exportMovToFile(handle) {
     await writable.write(ftyp);
     await writable.write(mdatHeader);
     await prepareBrowserMapSnapshots();
-    await prepareExportImages(state.widgets, scale);
+    await prepareExportImages(state.widgets, scale, true);
     await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
     renderMotionPreview(0);
@@ -2888,7 +2899,7 @@ async function createMovBlobLegacy() {
   document.body.classList.add('exact-export-capture');
   try {
     await prepareBrowserMapSnapshots();
-    await prepareExportImages(state.widgets, scale);
+    await prepareExportImages(state.widgets, scale, true);
     await prepareCalqueBackgroundExport(calqueMedia, scale);
     renderCanvas();
     renderMotionPreview(0);
@@ -3230,7 +3241,7 @@ function imageWidgetsIn(widgets) {
   return (widgets || []).flatMap((widget) => widget.type === 'stack' ? imageWidgetsIn(widget.settings?.children) : [widget]).filter((widget) => widget.type === 'image');
 }
 
-async function createExportImageData(widget, exportScale) {
+async function createExportImageData(widget, exportScale, motion) {
   const source = widget.settings?.imageData || widget.settings?.imageUrl;
   if (!source) return '';
   const image = await loadImageSource(source);
@@ -3239,10 +3250,15 @@ async function createExportImageData(widget, exportScale) {
     settings.imageWidth = image.naturalWidth;
     settings.imageHeight = image.naturalHeight;
   }
-  const transform = imageTransformValues(widget);
+  const viewport = canvasEl.querySelector(`[data-image-widget="${CSS.escape(widget.id)}"]`);
+  const parent = parentStackForChild(widget.id);
+  // MOV collapses the editor's two-slot view before rendering its frames.
+  const expanded = motion && viewport?.closest('.stack-expanded');
+  const target = parent || widget;
+  const viewportWidth = !expanded && viewport?.clientWidth || Math.max(1, target.w * UNIT - WIDGET_GUTTER - 2);
+  const viewportHeight = !expanded && viewport?.clientHeight || Math.max(1, target.h * UNIT - WIDGET_GUTTER - 2);
+  const transform = imageTransformValues(widget, viewportWidth, viewportHeight);
   const outputScale = Math.max(1, Math.min(3, Number(exportScale) || 1));
-  const viewportWidth = Math.max(1, widget.w * UNIT - WIDGET_GUTTER);
-  const viewportHeight = Math.max(1, widget.h * UNIT - WIDGET_GUTTER);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(viewportWidth * outputScale));
   canvas.height = Math.max(1, Math.round(viewportHeight * outputScale));
@@ -3270,9 +3286,9 @@ async function createCalqueBackgroundExportData(media, exportScale) {
   return blobToDataUrl(await canvasToBoundedWebpBlob(canvas, 10 * 1024 * 1024, .94));
 }
 
-async function prepareExportImages(widgets, exportScale) {
+async function prepareExportImages(widgets, exportScale, motion = false) {
   for (const widget of imageWidgetsIn(widgets)) {
-    try { widget.settings.exportImageData = await createExportImageData(widget, exportScale); } catch { /* Keep the original when a source cannot be redrawn. */ }
+    try { widget.settings.exportImageData = await createExportImageData(widget, exportScale, motion); } catch { /* Keep the original when a source cannot be redrawn. */ }
   }
 }
 
@@ -3655,7 +3671,8 @@ function bindEvents() {
     const imageId = imageCard?.dataset.widgetId || imageCard?.dataset.stackChildId;
     const selectedImage = imageId && imageId === state.selectedWidgetId ? findWidgetById(imageId) : null;
     if (selectedImage?.type === 'image' && (selectedImage.settings?.imageData || selectedImage.settings?.imageUrl) && !event.target.closest('button, input, select, textarea')) {
-      const values = imageTransformValues(selectedImage);
+      const viewport = imageCard.querySelector('.image-card');
+      const values = imageTransformValues(selectedImage, viewport.clientWidth, viewport.clientHeight);
       imagePanState = { id: selectedImage.id, startX: event.clientX, startY: event.clientY, x: values.x, y: values.y, scale: values.scale, moved: false };
       imageCard.classList.add('image-panning');
       canvasEl.setPointerCapture?.(event.pointerId);
@@ -3727,8 +3744,8 @@ function bindEvents() {
       const imageCard = event.target.closest('.widget-image'); const imageId = imageCard?.dataset.widgetId || imageCard?.dataset.stackChildId;
       if (imageId !== activeImage.id || !(activeImage.settings?.imageData || activeImage.settings?.imageUrl)) return;
       activeImage.settings ??= {};
-      const current = imageTransformValues(activeImage); const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-      activeImage.settings.imageScale = Math.max(1, Math.min(4, current.scale * factor));
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      activeImage.settings.imageScale = Math.max(1, Math.min(4, (Number(activeImage.settings.imageScale) || 1) * factor));
       applyImageTransform(activeImage);
       clearTimeout(imageWheelSaveTimer);
       imageWheelSaveTimer = setTimeout(() => saveHistory(), 180);
