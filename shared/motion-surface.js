@@ -95,15 +95,36 @@ export async function createMotionSurface(root, { width, height, scale, backgrou
   }
 
   async function captureStack(node, stack) {
+    const shell = node.querySelector('.stack-shell');
+    const shellRect = shell.getBoundingClientRect();
+    const shellStyle = getComputedStyle(shell);
+    const border = parseFloat(shellStyle.borderTopWidth) || 0;
+    const rim = border + 1; // Keep the inner highlight and antialiased edge stationary.
+    const radius = parseFloat(shellStyle.borderTopLeftRadius) || 0;
+    const front = node.querySelector('[data-stack-motion-layer="front"]');
+    const surfaceColor = getComputedStyle(front).backgroundColor;
+    const layers = [...node.querySelectorAll('[data-stack-motion-layer]')];
+    const sharedSurface = layers.every(face => getComputedStyle(face).backgroundColor === surfaceColor);
+    // Paint the normal card surface and inset shadow into the stationary shell.
+    const shellCss = shell.style.cssText;
+    try {
+      if (sharedSurface) shell.style.backgroundColor = surfaceColor;
+      else shell.style.boxShadow = [shellStyle.boxShadow === 'none' ? '' : shellStyle.boxShadow,
+        `inset 0 0 0 1px ${surfaceColor}`].filter(Boolean).join(', ');
+      await flush();
+    } finally { shell.style.cssText = shellCss; }
     const faces = [];
-    for (const face of node.querySelectorAll('[data-stack-motion-layer]')) {
+    for (const face of layers) {
       const original = face.style.cssText;
       try {
         Object.assign(face.style, { transform: 'none', visibility: 'visible', opacity: '1' });
         const rect = face.getBoundingClientRect();
         const bitmap = await capture(face, {
           width: rect.width, height: rect.height, filter: node => !isOverlay(node),
-          style: { position: 'relative', inset: 'auto', margin: '0' },
+          style: {
+            position: 'relative', inset: 'auto', margin: '0', borderRadius: '0',
+            ...(sharedSurface ? { backgroundColor: 'transparent' } : {}),
+          },
         });
         owned.push(bitmap);
         let source = bitmap;
@@ -125,9 +146,13 @@ export async function createMotionSurface(root, { width, height, scale, backgrou
         faces.push({ role: face.dataset.stackMotionLayer, rect, source, refresh });
       } finally { face.style.cssText = original; }
     }
-    const radius = parseFloat(getComputedStyle(node.querySelector('.stack-shell')).borderTopLeftRadius) || 0;
     drawSteps.push(time => {
       const state = motionState(stack, time);
+      context.save();
+      context.beginPath();
+      context.roundRect(shellRect.left - origin.left + rim, shellRect.top - origin.top + rim,
+        Math.max(0, shellRect.width - 2 * rim), Math.max(0, shellRect.height - 2 * rim), Math.max(0, radius - rim));
+      context.clip();
       for (const face of faces.sort((a, b) => state[a.role].zIndex - state[b.role].zIndex)) {
         const pose = state[face.role];
         if (!pose.visible || !pose.opacity) continue;
@@ -135,15 +160,13 @@ export async function createMotionSurface(root, { width, height, scale, backgrou
         face.refresh?.();
         context.save();
         context.translate(rect.left - origin.left, rect.top - origin.top);
-        context.beginPath();
-        context.roundRect(0, 0, rect.width, rect.height, radius);
-        context.clip();
         context.translate(pose.x + rect.width / 2, pose.y + rect.height / 2);
         context.scale(pose.scale, pose.scale);
         context.globalAlpha = pose.opacity;
         context.drawImage(face.source, -rect.width / 2, -rect.height / 2, rect.width, rect.height);
         context.restore();
       }
+      context.restore();
     });
   }
 
@@ -154,7 +177,6 @@ export async function createMotionSurface(root, { width, height, scale, backgrou
       batch.push(node);
       const stack = stackById.get(node.dataset.widgetId);
       if (stack) {
-        await flush();
         await captureStack(node, stack);
       } else if (stacks.length && node.querySelector('.route-highlight-overlay')) {
         await flush();

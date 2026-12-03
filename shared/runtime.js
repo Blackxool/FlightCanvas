@@ -1309,7 +1309,9 @@ function mapThemeMode(widget) {
 function renderMap(widget, flights) {
   const mode = mapThemeMode(widget);
   const resolvedMode = mode === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : mode;
-  if (widget.settings?.exportMapSnapshot) return `<div class="route-map route-map-${resolvedMode} route-map-snapshot" data-route-map="${widget.id}" aria-label="航线地图"><img src="${widget.settings.exportMapSnapshot}" alt=""/>${renderRouteHighlightOverlay(widget.settings.exportRouteHighlights)}</div>`;
+  // The snapshot already contains the live map's translucent ocean. A CSS
+  // background here would paint it twice and can expose the old green gradient.
+  if (widget.settings?.exportMapSnapshot) return `<div class="route-map route-map-${resolvedMode} route-map-snapshot" style="background:transparent" data-route-map="${widget.id}" aria-label="航线地图"><img src="${widget.settings.exportMapSnapshot}" alt=""/>${renderRouteHighlightOverlay(widget.settings.exportRouteHighlights)}</div>`;
   if (!window.L) return `<div class="route-map route-map-${resolvedMode} route-map-unavailable" data-route-map="${widget.id}" aria-label="航线地图"><span>地图资源尚未加载</span></div>`;
   return `<div class="route-map route-map-${resolvedMode}" data-route-map="${widget.id}" aria-label="航线地图"></div>`;
 }
@@ -2828,7 +2830,7 @@ async function exportMovToFile(handle) {
     let fontEmbedCSS = null;
     try { fontEmbedCSS = await window.htmlToImage.getFontEmbedCSS(canvasEl); } catch { /* 使用当前已加载字体继续捕获 */ }
     setMotionExportProgress(.05, '正在缓存视频画布和叠放卡片…');
-    const { createMotionSurface } = await import('./motion-surface.js');
+    const { createMotionSurface } = await import('./motion-surface.js?v=20261203-fixed-rim');
     const stacks = completeStacks();
     surface = await createMotionSurface(canvasEl, {
       width: logicalWidth, height: logicalHeight, scale, background: resolvedMotionBackground(),
