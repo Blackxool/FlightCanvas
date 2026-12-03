@@ -2828,13 +2828,18 @@ async function exportMovToFile(handle) {
     try { fontEmbedCSS = await window.htmlToImage.getFontEmbedCSS(canvasEl); } catch { /* 使用当前已加载字体继续捕获 */ }
     for (let index = 0; index < frameCount; index++) {
       const canvas = await renderMotionFrame(duration * index / frameCount, fontEmbedCSS);
-      if (canvas.width !== width || canvas.height !== height) throw new Error('画布捕获尺寸不一致，请刷新页面后重试。');
-      const frame = await canvasToJpeg(canvas);
-      const bytes = new Uint8Array(await frame.arrayBuffer());
+      let frame;
+      try {
+        if (canvas.width !== width || canvas.height !== height) throw new Error('画布捕获尺寸不一致，请刷新页面后重试。');
+        frame = await canvasToJpeg(canvas);
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      await writable.write(frame);
       chunkOffsets.push(fileOffset);
-      frameSizes.push(bytes.byteLength);
-      await writable.write(bytes);
-      fileOffset += bytes.byteLength;
+      frameSizes.push(frame.size);
+      fileOffset += frame.size;
       const frameProgress = (index + 1) / frameCount;
       const elapsed = (performance.now() - motionExportStartedAt) / 1000;
       const remaining = elapsed * (1 - frameProgress) / frameProgress;
