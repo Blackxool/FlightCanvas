@@ -2805,6 +2805,7 @@ async function exportMovToFile(handle) {
 
   const writable = await handle.createWritable();
   let closed = false;
+  let surface;
   const frameSizes = [];
   const chunkOffsets = [];
   const ftyp = createMovFileType();
@@ -2826,16 +2827,16 @@ async function exportMovToFile(handle) {
     await waitForMotionSurfaceReady();
     let fontEmbedCSS = null;
     try { fontEmbedCSS = await window.htmlToImage.getFontEmbedCSS(canvasEl); } catch { /* 使用当前已加载字体继续捕获 */ }
+    setMotionExportProgress(.05, '正在缓存视频画布和叠放卡片…');
+    const { createMotionSurface } = await import('./motion-surface.js');
+    const stacks = completeStacks();
+    surface = await createMotionSurface(canvasEl, {
+      width: logicalWidth, height: logicalHeight, scale, background: resolvedMotionBackground(),
+      fontEmbedCSS, stacks, motionState: motionStateForStack, updateRoutes: applyRouteHighlightFrame,
+    });
+    const stillFrame = stacks.length ? null : await canvasToJpeg(surface.render(0));
     for (let index = 0; index < frameCount; index++) {
-      const canvas = await renderMotionFrame(duration * index / frameCount, fontEmbedCSS);
-      let frame;
-      try {
-        if (canvas.width !== width || canvas.height !== height) throw new Error('画布捕获尺寸不一致，请刷新页面后重试。');
-        frame = await canvasToJpeg(canvas);
-      } finally {
-        canvas.width = 0;
-        canvas.height = 0;
-      }
+      const frame = stillFrame || await canvasToJpeg(surface.render(duration * index / frameCount));
       await writable.write(frame);
       chunkOffsets.push(fileOffset);
       frameSizes.push(frame.size);
@@ -2860,6 +2861,7 @@ async function exportMovToFile(handle) {
     if (!closed) await writable.abort().catch(() => {});
     throw error;
   } finally {
+    surface?.dispose();
     clearExportImages(state.widgets);
     clearCalqueBackgroundExport();
     clearBrowserMapSnapshots();
